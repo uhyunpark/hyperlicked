@@ -99,3 +99,6 @@ exits non-zero other than the 124 timeout, and whose transcript does not end in 
 event, is an infrastructure crash. It is discarded unscored and rerun with the same
 condition, task and replicate number (its own lock files, as in Amendment 4). Timeouts (124)
 are still scored as left. Leftover grader build dirs were deleted to free space.
+A fifth run, C/t1 rep 3, started at the moment of the incident and exited 1 with ENOSPC
+after its final turn had completed. The criterion is applied as written, so it is rerun too.
+Reruns and the grader now wait for free disk before starting.
