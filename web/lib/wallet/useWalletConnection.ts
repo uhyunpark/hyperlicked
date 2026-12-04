@@ -12,6 +12,28 @@ import {
 } from '../agentKey'
 import type { LocalWalletState } from './types'
 
+// Add custom network. Module-level (it closes over nothing from the hook) so
+// switchNetwork can call it without a dep and stay a stable [] callback.
+async function addNetwork(chainId: number) {
+  const ethereum = (window as any).ethereum
+  if (!ethereum) throw new Error('No wallet detected')
+
+  await ethereum.request({
+    method: 'wallet_addEthereumChain',
+    params: [{
+      chainId: `0x${chainId.toString(16)}`,
+      chainName: config.network.chainName,
+      nativeCurrency: {
+        name: config.currency.name,
+        symbol: config.currency.symbol,
+        decimals: config.currency.decimals
+      },
+      rpcUrls: [config.network.rpcUrl],
+      blockExplorerUrls: config.network.blockExplorerUrl ? [config.network.blockExplorerUrl] : null
+    }]
+  })
+}
+
 /**
  * Hook for wallet connection and disconnect logic
  */
@@ -142,27 +164,6 @@ export function useWalletConnection() {
         throw error
       }
     }
-  }, [])
-
-  // Add custom network
-  const addNetwork = useCallback(async (chainId: number) => {
-    const ethereum = (window as any).ethereum
-    if (!ethereum) throw new Error('No wallet detected')
-
-    await ethereum.request({
-      method: 'wallet_addEthereumChain',
-      params: [{
-        chainId: `0x${chainId.toString(16)}`,
-        chainName: config.network.chainName,
-        nativeCurrency: {
-          name: config.currency.name,
-          symbol: config.currency.symbol,
-          decimals: config.currency.decimals
-        },
-        rpcUrls: [config.network.rpcUrl],
-        blockExplorerUrls: config.network.blockExplorerUrl ? [config.network.blockExplorerUrl] : null
-      }]
-    })
   }, [])
 
   // Listen for account and chain changes

@@ -22,47 +22,43 @@ const OrderbookRow = memo(function OrderbookRow({
   const depthPercent = (level.size / maxSize) * 100
   const isBid = side === 'bid'
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      onClick?.(level.price)
-    }
-  }, [onClick, level.price])
-
   const handleClick = useCallback(() => {
     onClick?.(level.price)
   }, [onClick, level.price])
 
+  // Native <button> gives Enter/Space activation and focusability for free.
+  // `w-full` because buttons shrink-to-fit; spans because <button> only allows
+  // phrasing content (they're flex items, so they render as blocks anyway).
+  // The `!` utilities beat the unlayered `button` focus-outline/transition rules
+  // in globals.css so the row looks exactly as it did as a div.
   return (
-    <div
-      className="relative flex cursor-pointer items-center justify-between px-3 py-0.5 text-xs font-mono transition-colors duration-150 hover:bg-bg-tertiary focus:bg-bg-tertiary focus:outline-none focus:ring-1 focus:ring-accent focus:ring-inset"
+    <button
+      type="button"
+      className="relative flex w-full cursor-pointer items-center justify-between px-3 py-0.5 text-xs font-mono transition-colors! duration-150 hover:bg-bg-tertiary focus:bg-bg-tertiary focus:outline-none! focus:ring-1 focus:ring-accent focus:ring-inset"
       onClick={handleClick}
-      onKeyDown={handleKeyDown}
-      role="button"
-      tabIndex={0}
       aria-label={`${isBid ? 'Bid' : 'Ask'} at ${level.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}, size ${level.size.toFixed(4)}`}
     >
       {/* Depth bar */}
-      <div
+      <span
         className={`absolute inset-y-0 ${isBid ? 'right-0 bg-long-bg' : 'right-0 bg-short-bg'} opacity-30`}
         style={{ width: `${depthPercent}%` }}
       />
 
       {/* Price */}
-      <div className={`relative z-10 ${isBid ? 'text-long' : 'text-short'}`}>
+      <span className={`relative z-10 ${isBid ? 'text-long' : 'text-short'}`}>
         {level.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-      </div>
+      </span>
 
       {/* Size */}
-      <div className="relative z-10 text-text-primary">
+      <span className="relative z-10 text-text-primary">
         {level.size.toFixed(4)}
-      </div>
+      </span>
 
       {/* Total (cumulative) */}
-      <div className="relative z-10 text-text-muted">
+      <span className="relative z-10 text-text-muted">
         {(level.total || level.size).toFixed(2)}
-      </div>
-    </div>
+      </span>
+    </button>
   )
 })
 
@@ -247,9 +243,9 @@ function OrderbookInner() {
           <div className="flex-1 overflow-y-auto">
             {/* Asks (reversed - lowest at bottom) */}
             <div className="flex flex-col-reverse">
-              {asksWithTotal.slice(0, 15).map((ask, i) => (
+              {asksWithTotal.slice(0, 15).map((ask) => (
                 <OrderbookRow
-                  key={`ask-${i}`}
+                  key={ask.price}
                   level={ask}
                   side="ask"
                   maxSize={maxSize}
@@ -276,9 +272,9 @@ function OrderbookInner() {
 
             {/* Bids */}
             <div>
-              {bidsWithTotal.slice(0, 15).map((bid, i) => (
+              {bidsWithTotal.slice(0, 15).map((bid) => (
                 <OrderbookRow
-                  key={`bid-${i}`}
+                  key={bid.price}
                   level={bid}
                   side="bid"
                   maxSize={maxSize}

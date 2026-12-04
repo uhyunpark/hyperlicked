@@ -1,11 +1,68 @@
 'use client'
 
-import { useEffect, useRef, useCallback, useMemo } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTradingStore, useWalletStore } from '../store'
 import { convertPrice, convertSize, getOrders, getPositions } from '../api'
 import * as handlers from './handlers'
 
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8080/ws'
+
+// Fetch user data (orders and positions). Module-level so it is referentially
+// stable; it only touches store actions via getState().
+async function fetchUserData(userAddress: string) {
+  try {
+    const [ordersData, positionsData] = await Promise.all([
+      getOrders(userAddress),
+      getPositions(userAddress)
+    ])
+
+    const openOrders = ordersData
+      .filter(o => o.status === 'open' || o.status === 'partial')
+      .map(o => {
+        const size = convertSize(o.size)
+        const filled = convertSize(o.filled)
+        const orderType: 'limit' | 'market' = o.type === 'market' ? 'market' : 'limit'
+        return {
+          id: o.id,
+          symbol: o.symbol,
+          side: o.side as 'buy' | 'sell',
+          type: orderType,
+          price: convertPrice(o.price),
+          size,
+          filled,
+          remaining: size - filled,
+          status: o.status === 'partial' ? 'open' : o.status as 'open' | 'filled' | 'cancelled',
+          timestamp: o.timestamp
+        }
+      })
+
+    const positions = positionsData.map(p => ({
+      symbol: p.symbol,
+      size: convertSize(p.size),
+      entryPrice: convertPrice(p.entryPrice),
+      markPrice: convertPrice(p.markPrice),
+      liquidationPrice: convertPrice(p.liquidationPrice),
+      unrealizedPnl: convertPrice(p.unrealizedPnl),
+      margin: convertPrice(p.margin),
+      leverage: p.leverage
+    }))
+
+    const { setOpenOrders, setPositions } = useTradingStore.getState()
+    setOpenOrders(openOrders)
+    setPositions(positions)
+  } catch (error) {
+    // Silently fail - user data fetch is best effort
+  }
+}
+
+// Drop per-user state after unsubscribing from a wallet's events.
+function clearUserData() {
+  const s = useTradingStore.getState()
+  s.setOpenOrders([])
+  s.setPositions([])
+  s.clearUserFills()
+  s.clearTriggerOrders()
+}
 
 /**
  * Hook for WebSocket connection lifecycle and message handling
@@ -16,65 +73,18 @@ export function useWebSocketConnection() {
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
   const subscribedAddressRef = useRef<string | null>(null)
 
-  // Extract actions as individual selectors (stable references)
-  const setWsConnected = useTradingStore((s) => s.setWsConnected)
-  const setOpenOrders = useTradingStore((s) => s.setOpenOrders)
-  const setPositions = useTradingStore((s) => s.setPositions)
-  const clearUserFills = useTradingStore((s) => s.clearUserFills)
-  const clearTriggerOrders = useTradingStore((s) => s.clearTriggerOrders)
-
   const walletConnected = useWalletStore((s) => s.isConnected)
   const address = useWalletStore((s) => s.address)
 
-  // Fetch user data (orders and positions)
-  const fetchUserData = useCallback(async (userAddress: string) => {
-    try {
-      const [ordersData, positionsData] = await Promise.all([
-        getOrders(userAddress),
-        getPositions(userAddress)
-      ])
-
-      const openOrders = ordersData
-        .filter(o => o.status === 'open' || o.status === 'partial')
-        .map(o => {
-          const size = convertSize(o.size)
-          const filled = convertSize(o.filled)
-          const orderType: 'limit' | 'market' = o.type === 'market' ? 'market' : 'limit'
-          return {
-            id: o.id,
-            symbol: o.symbol,
-            side: o.side as 'buy' | 'sell',
-            type: orderType,
-            price: convertPrice(o.price),
-            size,
-            filled,
-            remaining: size - filled,
-            status: o.status === 'partial' ? 'open' : o.status as 'open' | 'filled' | 'cancelled',
-            timestamp: o.timestamp
-          }
-        })
-      setOpenOrders(openOrders)
-
-      const positions = positionsData.map(p => ({
-        symbol: p.symbol,
-        size: convertSize(p.size),
-        entryPrice: convertPrice(p.entryPrice),
-        markPrice: convertPrice(p.markPrice),
-        liquidationPrice: convertPrice(p.liquidationPrice),
-        unrealizedPnl: convertPrice(p.unrealizedPnl),
-        margin: convertPrice(p.margin),
-        leverage: p.leverage
-      }))
-      setPositions(positions)
-    } catch (error) {
-      // Silently fail - user data fetch is best effort
-    }
-  }, [setOpenOrders, setPositions])
-
-  // Handler dependencies (memoized to avoid re-creating every render)
-  const deps = useMemo(() => ({ fetchUserData, subscribedAddressRef }), [fetchUserData])
-
+  // Connection lifecycle: deliberately mount-once ([] deps). Wallet changes are
+  // handled by the subscribe/unsubscribe effect below over the same socket, so
+  // nothing reactive is read from render scope here: wallet state is read from
+  // the store at onopen time, and store actions via getState(). Listing
+  // wallet/handler deps instead would tear down and reconnect the socket.
   useEffect(() => {
+    let disposed = false
+    const deps = { fetchUserData, subscribedAddressRef }
+
     function connect() {
       console.log('[ws] Connecting to:', WS_URL)
       const ws = new WebSocket(WS_URL)
@@ -82,7 +92,7 @@ export function useWebSocketConnection() {
 
       ws.onopen = () => {
         console.log('[ws] Connected successfully')
-        setWsConnected(true)
+        useTradingStore.getState().setWsConnected(true)
 
         // Subscribe to public channels
         ws.send(JSON.stringify({
@@ -91,7 +101,8 @@ export function useWebSocketConnection() {
         }))
 
         // Subscribe to user events if wallet connected
-        if (walletConnected && address) {
+        const { isConnected, address } = useWalletStore.getState()
+        if (isConnected && address) {
           ws.send(JSON.stringify({
             op: 'subscribe',
             address: address
@@ -115,9 +126,12 @@ export function useWebSocketConnection() {
 
       ws.onclose = (event) => {
         console.log('[ws] Connection closed. Code:', event.code, 'Reason:', event.reason)
-        setWsConnected(false)
+        useTradingStore.getState().setWsConnected(false)
         wsRef.current = null
         subscribedAddressRef.current = null
+
+        // close() in cleanup fires onclose asynchronously; don't reconnect then
+        if (disposed) return
 
         // Reconnect after 3 seconds
         console.log('[ws] Reconnecting in 3 seconds...')
@@ -128,6 +142,7 @@ export function useWebSocketConnection() {
     connect()
 
     return () => {
+      disposed = true
       if (reconnectTimeoutRef.current) {
         clearTimeout(reconnectTimeoutRef.current)
       }
@@ -135,25 +150,28 @@ export function useWebSocketConnection() {
         wsRef.current.close()
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [walletConnected, address])
+  }, [])
 
-  // Subscribe/unsubscribe when wallet connection changes
+  // Subscribe/unsubscribe when wallet connection changes. If the socket isn't
+  // open yet, onopen above subscribes with the then-current wallet state.
   useEffect(() => {
     const ws = wsRef.current
     if (!ws || ws.readyState !== WebSocket.OPEN) return
 
-    if (walletConnected && address && subscribedAddressRef.current !== address) {
-      ws.send(JSON.stringify({ op: 'subscribe', address }))
-    } else if (!walletConnected && subscribedAddressRef.current) {
-      ws.send(JSON.stringify({ op: 'unsubscribe', address: subscribedAddressRef.current }))
+    const target = walletConnected && address ? address : null
+    const current = subscribedAddressRef.current
+    if (target === current) return
+
+    // The socket now outlives wallet changes, so drop the old address's
+    // subscription before switching (previously the reconnect did this).
+    if (current) {
+      ws.send(JSON.stringify({ op: 'unsubscribe', address: current }))
       subscribedAddressRef.current = null
-      setOpenOrders([])
-      setPositions([])
-      clearUserFills()
-      clearTriggerOrders()
+      clearUserData()
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (target) {
+      ws.send(JSON.stringify({ op: 'subscribe', address: target }))
+    }
   }, [walletConnected, address])
 
   return wsRef.current

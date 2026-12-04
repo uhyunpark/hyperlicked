@@ -26,6 +26,17 @@ export default function TradingPage() {
     setIsResizing(true)
   }, [])
 
+  // Keyboard resizing for the separator (ArrowUp grows the bottom panel)
+  const handleResizeKeyDown = useCallback((e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 50 : 10
+    let delta = 0
+    if (e.key === 'ArrowUp') delta = step
+    else if (e.key === 'ArrowDown') delta = -step
+    else return
+    e.preventDefault()
+    setBottomHeight((h) => Math.min(MAX_BOTTOM_HEIGHT, Math.max(MIN_BOTTOM_HEIGHT, h + delta)))
+  }, [])
+
   useEffect(() => {
     if (!isResizing) return
 
@@ -78,13 +89,23 @@ export default function TradingPage() {
 
           {/* Resizable Bottom tabs */}
           <div className="relative flex flex-col" style={{ height: bottomHeight }}>
-            {/* Resize handle */}
-            <div
+            {/* Resize handle: a focusable <hr> is a WAI-ARIA window splitter (implicit
+                role="separator"); arrow keys resize. <hr> is a void element, so the
+                grip pill is a pointer-transparent sibling drawn on top of it. */}
+            <hr
+              aria-orientation="horizontal"
+              aria-label="Resize orders and positions panel"
+              aria-valuenow={bottomHeight}
+              aria-valuemin={MIN_BOTTOM_HEIGHT}
+              aria-valuemax={MAX_BOTTOM_HEIGHT}
+              tabIndex={0}
               onMouseDown={handleMouseDown}
-              className={`absolute -top-1 left-0 right-0 z-10 flex h-2 cursor-ns-resize items-center justify-center ${
+              onKeyDown={handleResizeKeyDown}
+              className={`absolute -top-1 left-0 right-0 z-10 m-0 h-2 cursor-ns-resize border-0 ${
                 isResizing ? 'bg-accent/20' : 'hover:bg-accent/10'
               }`}
-            >
+            />
+            <div className="pointer-events-none absolute -top-1 left-0 right-0 z-10 flex h-2 items-center justify-center">
               <div className="h-0.5 w-12 rounded-full bg-text-muted/50" />
             </div>
             <ErrorBoundary fallback={<SectionErrorFallback title="Orders & Positions" />}>

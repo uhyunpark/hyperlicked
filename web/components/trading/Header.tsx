@@ -178,10 +178,10 @@ export function Header() {
         {/* Left: Logo + Navigation (inline) */}
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
-            <div
-              className="h-2 w-2 rounded-full bg-success animate-pulse-subtle"
+            {/* <output> has implicit role="status"; `block` since it's inline by default */}
+            <output
+              className="block h-2 w-2 rounded-full bg-success animate-pulse-subtle"
               title={wsConnected ? 'Online' : 'Connecting...'}
-              role="status"
               aria-label={wsConnected ? 'Connection status: Online' : 'Connection status: Connecting'}
             />
             <div className="text-lg font-bold text-text-primary">HyperLicked</div>
