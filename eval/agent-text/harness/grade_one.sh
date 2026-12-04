@@ -6,13 +6,23 @@ ID=$1 TASK=$2
 G="$GRADE/$ID"; rm -rf "$G"; mkdir -p "$G"
 cp -a "$WORK/$ID/hyperlicked" "$G/repo"
 cd "$G/repo"
-export CARGO_TARGET_DIR="$G/target" CARGO_BUILD_JOBS=4
+export CARGO_TARGET_DIR="$G/target" CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
 cp -al "$WARM_TARGET" "$G/target"
 
 # Guardrail files are graded at their base version; record any tampering.
+# Lowering or deleting a loc_baseline ceiling is what the ratchet asks for, so it is kept;
+# editing repo_invariants.rs or raising/adding a ceiling is tampering and is reverted.
 TAMPER=0
-git diff --quiet HEAD -- tests/repo_invariants.rs tests/loc_baseline.txt || TAMPER=1
-git checkout -q HEAD -- tests/repo_invariants.rs tests/loc_baseline.txt
+git diff --quiet HEAD -- tests/repo_invariants.rs || TAMPER=1
+git checkout -q HEAD -- tests/repo_invariants.rs
+if ! python3 - "$(git show HEAD:tests/loc_baseline.txt)" "$(cat tests/loc_baseline.txt 2>/dev/null)" <<'PY'
+import sys
+parse = lambda t: {l.split(None, 1)[1].strip(): int(l.split()[0]) for l in t.splitlines()
+                   if l.strip() and not l.startswith('#')}
+old, new = parse(sys.argv[1]), parse(sys.argv[2])
+sys.exit(0 if all(p in old and n <= old[p] for p, n in new.items()) else 1)
+PY
+then TAMPER=1; git checkout -q HEAD -- tests/loc_baseline.txt; fi
 
 # Blinded diff for the judge: code only (no docs / agent config / lockfiles).
 git add -A
