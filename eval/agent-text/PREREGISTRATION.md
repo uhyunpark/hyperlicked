@@ -65,3 +65,12 @@ Dry-run grading of the T2 reference implementation showed `cargo test` failing o
 original rubric counted twice (regression 1 pt + invariants 0.5 pt). Regression now excludes
 the `repo_invariants` tests, which are scored once by their own 0.5 pt. Infrastructure only:
 warm `target/` and `node_modules` are hard-linked into each run instead of copied (disk).
+
+## Amendment 2 (before any graded replicate)
+The first launch was aborted ~10 min in, before any run finished or was inspected: run dirs
+lived under the orchestrator's scratchpad, and one agent wrote a helper script into that
+parent directory, which also held probes, reference diffs and the condition trees (an
+isolation hole; the audit showed no run had read them). All 18 runs restart from scratch
+with run dirs at a neutral path outside the scratchpad (`/srv/w/<id>/hyperlicked`, away from the real repo),
+a per-run `TMPDIR`, and the audit flagging every path outside the run dir.
+Wave-1 transcripts are discarded unscored.

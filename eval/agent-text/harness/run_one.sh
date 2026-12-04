@@ -5,7 +5,7 @@
 set -uo pipefail
 COND=$1 TASK=$2 REP=$3
 ID=$(head -c4 /dev/urandom | od -An -tx1 | tr -d ' \n')   # blind run id
-D="$WORK/$ID"; mkdir -p "$D"
+D="$WORK/$ID"; mkdir -p "$D/tmp"
 cp -a "$TREES/$COND" "$D/hyperlicked"
 cp -al "$NODE_MODULES" "$D/hyperlicked/web/node_modules"
 cp -al "$WARM_TARGET" "$D/target"
@@ -22,7 +22,7 @@ ALLOWED=(Read Edit Write Grep Glob Skill TodoWrite Task Agent
 
 START=$(date +%s)
 env -u CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD -u CLAUDE_ADDITIONAL_DIRECTORIES \
-  CARGO_TARGET_DIR="$D/target" CARGO_BUILD_JOBS=2 \
+  CARGO_TARGET_DIR="$D/target" CARGO_BUILD_JOBS=2 TMPDIR="$D/tmp" \
   timeout 75m claude -p "$(cat "$TASKS/$TASK.md")" \
     --model claude-opus-5-5 --permission-mode acceptEdits \
     --allowedTools "${ALLOWED[@]}" --disallowedTools WebFetch WebSearch \

@@ -46,14 +46,9 @@ def audit(run_dir):
             if name == "Skill":
                 out["skills_invoked"].append(inp.get("skill") or inp.get("command"))
             blob = json.dumps(inp)
-            for p in re.findall(r"/(?:home|tmp|root|mnt|opt)[^\s\"'`]*", blob):
-                if not p.startswith((run_dir, "/root/.cargo", "/root/.bun", "/opt/", "/tmp/claude-0/s/")) \
-                        or p.startswith(("/tmp/claude-0/s/382863761851/scratchpad/eval",
-                                         "/tmp/claude-0/s/382863761851/scratchpad/trees",
-                                         "/tmp/claude-0/s/382863761851/scratchpad/ref",
-                                         "/tmp/claude-0/s/382863761851/scratchpad/grade")):
-                    if not p.startswith(run_dir):
-                        out["outside_paths"].append(p[:160])
+            for p in re.findall(r"/(?:home|tmp|root|mnt|opt|etc|var)[^\s\"'`;|&)]*", blob):
+                if not p.startswith((run_dir, "/root/.cargo", "/root/.bun", "/opt/", "/tmp/claude-0/-")):
+                    out["outside_paths"].append(p[:160])
             target = inp.get("file_path") or inp.get("path") or inp.get("pattern") or inp.get("command") or ""
             if name in ("Read", "Grep", "Glob", "Bash") and TEXT_RE.search(str(target)):
                 key = str(target).replace(root + "/", "")
