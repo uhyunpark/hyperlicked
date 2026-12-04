@@ -46,8 +46,8 @@ def main():
     results = json.load(open(out)) if os.path.exists(out) else {}
     empty = tempfile.mkdtemp(prefix="j")
     for i in ids:
-        if i in results:
-            continue
+        if i in results or not os.path.exists(os.path.join(grade_dir, i, "grade.json")):
+            continue  # judged already, or still being graded
         g = json.load(open(os.path.join(grade_dir, i, "grade.json")))
         diff = open(os.path.join(grade_dir, i, "diff.patch")).read()
         if not diff.strip():

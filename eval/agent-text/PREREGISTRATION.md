@@ -88,3 +88,14 @@ concurrent run (and the grader) shared one build lock and builds serialized. Thi
 replicates 1–2 of every condition equally (each wave holds each condition × task once) and
 caused one 75-min timeout (C/t2/rep1, scored as left). From replicate 3 on, each run gets
 its own lock files. Scores are unaffected except via time pressure; timeouts are reported.
+Replicate 2 was already running when this was found; its six runs got their own lock files
+mid-run (same moment for all six, so condition-blind).
+
+## Amendment 5 (infrastructure crash, condition-blind)
+At one moment in replicate 2 the session's disk allowance ran out (ENOSPC). Two runs died
+mid-stream: B/t1 (stderr: ENOSPC) and A/t2 (exit 1, transcript truncated with no final
+`result` event). Criterion, fixed before seeing either run's grade: a run that exits
+non-zero other than the 124 timeout, and whose transcript does not end in a `result` event,
+is an infrastructure crash. It is discarded unscored and rerun with the same condition,
+task and replicate number (its own lock files, as in Amendment 4). Timeouts (124) are still
+scored as left. Leftover grader build dirs were deleted to free space.
