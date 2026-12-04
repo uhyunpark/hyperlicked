@@ -9,6 +9,8 @@ D="$WORK/$ID"; mkdir -p "$D/tmp"
 cp -a "$TREES/$COND" "$D/hyperlicked"
 cp -al "$NODE_MODULES" "$D/hyperlicked/web/node_modules"
 cp -al "$WARM_TARGET" "$D/target"
+# Hard links would share cargo's lock files across runs; give each run its own.
+for l in "$D"/target/debug/.cargo-*lock; do rm -f "$l"; : > "$l"; done
 cd "$D/hyperlicked"
 git init -q && git add -A
 GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z" \

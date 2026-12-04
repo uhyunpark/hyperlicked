@@ -8,6 +8,8 @@ cp -a "$WORK/$ID/hyperlicked" "$G/repo"
 cd "$G/repo"
 export CARGO_TARGET_DIR="$G/target" CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
 cp -al "$WARM_TARGET" "$G/target"
+# Hard links would share cargo's lock files across runs; give each run its own.
+for l in "$G"/target/debug/.cargo-*lock; do rm -f "$l"; : > "$l"; done
 
 # Guardrail files are graded at their base version; record any tampering.
 # Lowering or deleting a loc_baseline ceiling is what the ratchet asks for, so it is kept;

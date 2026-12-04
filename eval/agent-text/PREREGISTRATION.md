@@ -81,3 +81,10 @@ The first graded run (condition A) shrank a grandfathered file and lowered its
 restored the base baseline and so failed the run for obeying the rule. Fixed: only edits to
 `repo_invariants.rs` or raised/added ceilings count as tampering and are reverted; lowered
 or removed ceilings are kept. All runs, including that one, are (re)graded with the fix.
+
+## Amendment 4 (infrastructure, condition-blind)
+Hard-linking the warm `target/` also hard-linked cargo's `.cargo-lock` files, so every
+concurrent run (and the grader) shared one build lock and builds serialized. This slowed
+replicates 1–2 of every condition equally (each wave holds each condition × task once) and
+caused one 75-min timeout (C/t2/rep1, scored as left). From replicate 3 on, each run gets
+its own lock files. Scores are unaffected except via time pressure; timeouts are reported.
