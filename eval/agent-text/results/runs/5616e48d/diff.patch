@@ -1,0 +1,712 @@
+diff --git a/src/api/handlers.rs b/src/api/handlers.rs
+index 08ad30a..fe33ff3 100644
+--- a/src/api/handlers.rs
++++ b/src/api/handlers.rs
+@@ -103,6 +103,7 @@ pub async fn submit_order_legacy(
+     let order_type = match req.order_type.to_lowercase().as_str() {
+         "ioc" => OrderType::Ioc,
+         "alo" => OrderType::Alo,
++        "fok" => OrderType::Fok,
+         _ => OrderType::Gtc,
+     };
+ 
+diff --git a/src/api/routes/account.rs b/src/api/routes/account.rs
+index 56a0d54..afe2d91 100644
+--- a/src/api/routes/account.rs
++++ b/src/api/routes/account.rs
+@@ -123,6 +123,7 @@ pub async fn get_orders(
+                 crate::app::OrderType::Gtc => "limit",
+                 crate::app::OrderType::Ioc => "market",
+                 crate::app::OrderType::Alo => "limit",
++                crate::app::OrderType::Fok => "limit",
+             };
+             let filled = o.original_size - o.size;
+             let status = if filled > 0 && o.size > 0 {
+diff --git a/src/api/routes/order.rs b/src/api/routes/order.rs
+index e1346ba..b0905ab 100644
+--- a/src/api/routes/order.rs
++++ b/src/api/routes/order.rs
+@@ -134,6 +134,7 @@ async fn submit_order_tx(
+         1 => OrderType::Gtc,
+         2 => OrderType::Ioc,
+         3 => OrderType::Alo,
++        4 => OrderType::Fok,
+         _ => return Err((StatusCode::BAD_REQUEST, "Invalid order type".to_string())),
+     };
+ 
+diff --git a/src/app/orderbook/fok.rs b/src/app/orderbook/fok.rs
+new file mode 100644
+index 0000000..da707bb
+--- /dev/null
++++ b/src/app/orderbook/fok.rs
+@@ -0,0 +1,267 @@
++//! Fill-or-kill support
++//!
++//! A FOK order must fill completely against resting liquidity at or better
++//! than its limit price, or it is rejected without touching the book. The
++//! check runs before matching and mirrors the matcher exactly: resting orders
++//! from the same trader are skipped by self-trade prevention, so they do not
++//! count as available liquidity.
++
++use std::collections::VecDeque;
++
++use super::{Order, OrderBook, Side};
++use crate::types::Size;
++
++impl OrderBook {
++    /// Whether `order` could be filled in full right now by `match_bid`/`match_ask`.
++    pub(crate) fn fok_fillable(&self, order: &Order) -> bool {
++        let trader = order.trader.to_lowercase();
++        let mut needed: Size = order.size;
++        let mut consume = |level: &VecDeque<Order>| {
++            for maker in level {
++                if maker.trader.to_lowercase() != trader {
++                    needed = needed.saturating_sub(maker.size);
++                }
++            }
++            needed <= 0
++        };
++        match order.side {
++            Side::Bid => self
++                .asks
++                .iter()
++                .take_while(|(&p, _)| p <= order.price)
++                .any(|(_, level)| consume(level)),
++            Side::Ask => self
++                .bids
++                .iter()
++                .take_while(|(p, _)| p.0 >= order.price)
++                .any(|(_, level)| consume(level)),
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::super::{MarketConfig, OrderBookError, OrderType, PriceLevel};
++    use super::*;
++    use crate::types::Price;
++
++    fn config() -> MarketConfig {
++        MarketConfig {
++            min_notional: 0,
++            ..MarketConfig::default()
++        }
++    }
++
++    fn order(id: &str, trader: &str, side: Side, price: Price, size: i64, ty: OrderType) -> Order {
++        Order {
++            id: id.to_string(),
++            trader: trader.to_string(),
++            symbol: "BTC-USDT".to_string(),
++            side,
++            price,
++            size,
++            original_size: size,
++            order_type: ty,
++            reduce_only: false,
++            timestamp: 1,
++            locked_margin: 0,
++        }
++    }
++
++    const LOT: i64 = 100_000;
++
++    /// Book with asks: bob 1 lot @100, carol 2 lots @200; bids: bob 1 lot @50.
++    fn book() -> OrderBook {
++        let mut b = OrderBook::new("BTC-USDT");
++        let c = config();
++        b.place(
++            order("a1", "bob", Side::Ask, 10_000, LOT, OrderType::Gtc),
++            &c,
++        )
++        .unwrap();
++        b.place(
++            order("a2", "carol", Side::Ask, 20_000, 2 * LOT, OrderType::Gtc),
++            &c,
++        )
++        .unwrap();
++        b.place(
++            order("b1", "bob", Side::Bid, 5_000, LOT, OrderType::Gtc),
++            &c,
++        )
++        .unwrap();
++        b
++    }
++
++    type Levels = Vec<(Price, Size, usize)>;
++
++    fn levels(b: &OrderBook) -> (Levels, Levels, usize, u64, Price) {
++        let f = |v: Vec<PriceLevel>| v.iter().map(|l| (l.price, l.size, l.order_count)).collect();
++        (
++            f(b.bid_levels(100)),
++            f(b.ask_levels(100)),
++            b.order_index.len(),
++            b.seq,
++            b.last_price,
++        )
++    }
++
++    #[test]
++    fn fok_fills_fully_across_levels() {
++        let mut b = book();
++        let fills = b
++            .place(
++                order("t", "alice", Side::Bid, 20_000, 2 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap();
++        assert_eq!(fills.len(), 2);
++        assert_eq!(fills.iter().map(|f| f.size).sum::<i64>(), 2 * LOT);
++        assert_eq!((fills[0].price, fills[1].price), (10_000, 20_000));
++        assert_eq!(b.ask_levels(10).len(), 1);
++        assert_eq!(b.ask_levels(10)[0].size, LOT);
++        assert!(b.orders_by_trader("alice").is_empty());
++    }
++
++    #[test]
++    fn fok_exact_liquidity_fills() {
++        let mut b = book();
++        let fills = b
++            .place(
++                order("t", "alice", Side::Bid, 20_000, 3 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap();
++        assert_eq!(fills.iter().map(|f| f.size).sum::<i64>(), 3 * LOT);
++        assert!(b.ask_levels(10).is_empty());
++    }
++
++    #[test]
++    fn fok_insufficient_liquidity_leaves_book_untouched() {
++        let mut b = book();
++        let before = levels(&b);
++        let err = b
++            .place(
++                order("t", "alice", Side::Bid, 20_000, 4 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap_err();
++        assert!(matches!(err, OrderBookError::FokNotFilled));
++        assert_eq!(levels(&b), before);
++        assert_eq!(b.count_orders_by_trader("bob"), 2);
++        assert_eq!(b.count_orders_by_trader("carol"), 1);
++    }
++
++    #[test]
++    fn fok_ignores_liquidity_beyond_limit() {
++        let mut b = book();
++        let before = levels(&b);
++        // 2 lots needed but only 1 lot is priced at or below 150
++        let err = b
++            .place(
++                order("t", "alice", Side::Bid, 15_000, 2 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap_err();
++        assert!(matches!(err, OrderBookError::FokNotFilled));
++        assert_eq!(levels(&b), before);
++    }
++
++    #[test]
++    fn fok_ask_side() {
++        let mut b = book();
++        b.place(
++            order("b2", "carol", Side::Bid, 4_000, LOT, OrderType::Gtc),
++            &config(),
++        )
++        .unwrap();
++        let before = levels(&b);
++        let err = b
++            .place(
++                order("t", "alice", Side::Ask, 5_000, 2 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap_err();
++        assert!(matches!(err, OrderBookError::FokNotFilled));
++        assert_eq!(levels(&b), before);
++
++        let fills = b
++            .place(
++                order("t2", "alice", Side::Ask, 4_000, 2 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap();
++        assert_eq!((fills[0].price, fills[1].price), (5_000, 4_000));
++        assert!(b.bid_levels(10).is_empty());
++    }
++
++    #[test]
++    fn fok_self_trade_liquidity_not_counted() {
++        let mut b = book();
++        // Bob's own ask (1 lot @100) cannot be traded against by Bob (case-insensitive).
++        let before = levels(&b);
++        let err = b
++            .place(
++                order("t", "BOB", Side::Bid, 20_000, 3 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap_err();
++        assert!(matches!(err, OrderBookError::FokNotFilled));
++        assert_eq!(levels(&b), before);
++
++        // Carol's 2 lots are enough; Bob's own order is skipped and stays resting.
++        let fills = b
++            .place(
++                order("t2", "bob", Side::Bid, 20_000, 2 * LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap();
++        assert_eq!(fills.len(), 1);
++        assert_eq!(fills[0].maker, "carol");
++        assert_eq!(fills[0].size, 2 * LOT);
++        assert_eq!(b.ask_levels(10)[0].price, 10_000);
++        assert_eq!(b.ask_levels(10)[0].size, LOT);
++    }
++
++    #[test]
++    fn fok_against_empty_book_rejected() {
++        let mut b = OrderBook::new("BTC-USDT");
++        let err = b
++            .place(
++                order("t", "alice", Side::Ask, 10_000, LOT, OrderType::Fok),
++                &config(),
++            )
++            .unwrap_err();
++        assert!(matches!(err, OrderBookError::FokNotFilled));
++        assert!(b.bid_levels(10).is_empty() && b.ask_levels(10).is_empty());
++    }
++
++    #[test]
++    fn fok_not_subject_to_open_order_or_depth_limits() {
++        let mut b = book();
++        let c = MarketConfig {
++            max_open_orders: 1,
++            max_price_levels: 1,
++            ..config()
++        };
++        // Bob already has 2 open orders and both sides are at/over the depth limit.
++        let fills = b
++            .place(
++                order("t", "bob", Side::Bid, 20_000, LOT, OrderType::Fok),
++                &c,
++            )
++            .unwrap();
++        assert_eq!(fills.len(), 1);
++        // A resting order type would be refused under the same limits.
++        assert!(b
++            .place(order("g", "bob", Side::Bid, 1_000, LOT, OrderType::Gtc), &c)
++            .is_err());
++    }
++
++    #[test]
++    fn order_type_can_rest() {
++        assert!(OrderType::Gtc.can_rest());
++        assert!(OrderType::Alo.can_rest());
++        assert!(!OrderType::Ioc.can_rest());
++        assert!(!OrderType::Fok.can_rest());
++    }
++}
+diff --git a/src/app/orderbook/matching.rs b/src/app/orderbook/matching.rs
+index 979fe0a..94c5733 100644
+--- a/src/app/orderbook/matching.rs
++++ b/src/app/orderbook/matching.rs
+@@ -17,20 +17,15 @@ impl OrderBook {
+         // Validate
+         self.validate_order(&order, config)?;
+ 
+-        // CRITICAL-3: Check max open orders limit before placing
+-        // Only count if this is an order type that can rest on the book
+-        if order.order_type != OrderType::Ioc {
+-            let current_orders = self.count_orders_by_trader(&order.trader);
+-            if current_orders >= config.max_open_orders {
+-                return Err(OrderBookError::TooManyOpenOrders {
+-                    max: config.max_open_orders,
+-                });
+-            }
++        // CRITICAL-3: Max open orders and depth limits apply only to order types
++        // that can rest on the book (not IOC/FOK). Checked before matching.
++        let can_rest = order.order_type.can_rest();
++        if can_rest && self.count_orders_by_trader(&order.trader) >= config.max_open_orders {
++            return Err(OrderBookError::TooManyOpenOrders {
++                max: config.max_open_orders,
++            });
+         }
+-
+-        // Check orderbook depth limit for orders that may rest on the book
+-        // We check before matching because IOC orders never rest
+-        if order.order_type != OrderType::Ioc
++        if can_rest
+             && self.would_exceed_depth_limit(order.side, order.price, config.max_price_levels)
+         {
+             return Err(OrderBookError::DepthLimitReached {
+@@ -42,6 +37,10 @@ impl OrderBook {
+         if order.order_type == OrderType::Alo && self.would_match(&order) {
+             return Err(OrderBookError::AloWouldMatch);
+         }
++        // FOK check: reject (book untouched) unless matchable liquidity covers it all
++        if order.order_type == OrderType::Fok && !self.fok_fillable(&order) {
++            return Err(OrderBookError::FokNotFilled);
++        }
+ 
+         let mut fills = Vec::new();
+         let now = order.timestamp;
+@@ -139,9 +138,7 @@ impl OrderBook {
+ 
+         // Rest on book if GTC/ALO and remaining size
+         // Note: depth limit is checked in place() before matching
+-        if order.size > 0
+-            && (order.order_type == OrderType::Gtc || order.order_type == OrderType::Alo)
+-        {
++        if order.size > 0 && order.order_type.can_rest() {
+             self.add_bid(order.clone());
+         }
+     }
+@@ -231,9 +228,7 @@ impl OrderBook {
+         }
+ 
+         // Rest on book if GTC/ALO
+-        if order.size > 0
+-            && (order.order_type == OrderType::Gtc || order.order_type == OrderType::Alo)
+-        {
++        if order.size > 0 && order.order_type.can_rest() {
+             self.add_ask(order.clone());
+         }
+     }
+diff --git a/src/app/orderbook/mod.rs b/src/app/orderbook/mod.rs
+index 8ca6c60..cf5da0f 100644
+--- a/src/app/orderbook/mod.rs
++++ b/src/app/orderbook/mod.rs
+@@ -11,6 +11,7 @@
+ //! For high-frequency trading where cancels vastly outnumber fills,
+ //! BTreeMap is significantly more efficient.
+ 
++mod fok;
+ mod matching;
+ 
+ use std::cmp::Reverse;
+@@ -40,6 +41,15 @@ pub enum OrderType {
+     Ioc,
+     /// Add-liquidity-only: rejected if would match immediately
+     Alo,
++    /// Fill-or-kill: fills completely and immediately, or is rejected with no effect
++    Fok,
++}
++
++impl OrderType {
++    /// Whether an unfilled remainder of this order type rests on the book.
++    pub fn can_rest(self) -> bool {
++        matches!(self, OrderType::Gtc | OrderType::Alo)
++    }
+ }
+ 
+ /// An order in the book
+@@ -372,6 +382,8 @@ pub enum OrderBookError {
+     SizeNotAligned,
+     #[error("ALO order would match immediately")]
+     AloWouldMatch,
++    #[error("FOK order could not be filled in full")]
++    FokNotFilled,
+     #[error("order size {got} exceeds max {max}")]
+     OrderSizeTooLarge { max: i64, got: i64 },
+     #[error("too many open orders (max: {max})")]
+diff --git a/src/app/state/execution.rs b/src/app/state/execution.rs
+index bfbbaf9..14500e8 100644
+--- a/src/app/state/execution.rs
++++ b/src/app/state/execution.rs
+@@ -310,7 +310,7 @@ impl AppState {
+         });
+ 
+         // Lock collateral for resting orders
+-        if remaining > 0 && (order_type == OrderType::Gtc || order_type == OrderType::Alo) {
++        if remaining > 0 && order_type.can_rest() {
+             let lock_amount = ((remaining as i128 * price as i128) / 100_000_000 / 10) as i64;
+             if lock_amount > 0 {
+                 self.accounts.lock_collateral(&trader, lock_amount)?;
+diff --git a/src/crypto/eip712.rs b/src/crypto/eip712.rs
+index 1e286f3..9bb61d7 100644
+--- a/src/crypto/eip712.rs
++++ b/src/crypto/eip712.rs
+@@ -55,7 +55,7 @@ impl EIP712Domain {
+ pub struct OrderEIP712 {
+     pub symbol: String,
+     pub side: u8,       // 1 = Buy, 2 = Sell
+-    pub order_type: u8, // 1 = GTC, 2 = IOC, 3 = ALO
++    pub order_type: u8, // 1 = GTC, 2 = IOC, 3 = ALO, 4 = FOK
+     pub price: U256,
+     pub qty: U256,
+     pub nonce: U256,
+diff --git a/tests/fok_test.rs b/tests/fok_test.rs
+new file mode 100644
+index 0000000..f25634e
+--- /dev/null
++++ b/tests/fok_test.rs
+@@ -0,0 +1,185 @@
++//! Fill-or-kill orders through AppState: a FOK either fills completely or has
++//! no effect, and never leaves margin locked or an order resting.
++
++use hyperlicked::app::orderbook::OrderBookError;
++use hyperlicked::app::{AppError, AppState, OrderType, Side, Transaction};
++
++const SYM: &str = "BTC-USDT";
++const BTC: i64 = 100_000_000;
++const PRICE: i64 = 5_000_000; // $50,000
++
++fn deposit(state: &mut AppState, trader: &str) {
++    state
++        .execute_tx(Transaction::Deposit {
++            trader: trader.into(),
++            amount: 100_000_000,
++        })
++        .unwrap();
++}
++
++fn place(
++    state: &mut AppState,
++    trader: &str,
++    side: Side,
++    price: i64,
++    size: i64,
++    order_type: OrderType,
++) -> Result<(), AppError> {
++    state
++        .execute_tx(Transaction::PlaceOrder {
++            trader: trader.into(),
++            symbol: SYM.into(),
++            side,
++            price,
++            size,
++            order_type,
++            reduce_only: false,
++        })
++        .map(|_| ())
++}
++
++/// alice, bob, carol funded; bob rests 1 BTC ask @ $50,000.
++fn setup() -> AppState {
++    let mut state = AppState::new();
++    for t in ["alice", "bob", "carol"] {
++        deposit(&mut state, t);
++    }
++    place(&mut state, "bob", Side::Ask, PRICE, BTC, OrderType::Gtc).unwrap();
++    state
++}
++
++fn locked(state: &AppState, trader: &str) -> i64 {
++    state.account(trader).map(|a| a.locked).unwrap_or(0)
++}
++
++fn pos(state: &AppState, trader: &str) -> i64 {
++    state
++        .account(trader)
++        .map(|a| a.position(SYM).size)
++        .unwrap_or(0)
++}
++
++fn book_snapshot(state: &AppState) -> Vec<(i64, i64, usize)> {
++    let book = state.orderbook(SYM).unwrap();
++    book.bid_levels(100)
++        .into_iter()
++        .chain(book.ask_levels(100))
++        .map(|l| (l.price, l.size, l.order_count))
++        .collect()
++}
++
++fn is_fok_not_filled(r: Result<(), AppError>) -> bool {
++    matches!(r, Err(AppError::OrderBook(OrderBookError::FokNotFilled)))
++}
++
++#[test]
++fn fok_fills_in_full() {
++    let mut state = setup();
++    place(&mut state, "alice", Side::Bid, PRICE, BTC, OrderType::Fok).unwrap();
++
++    assert_eq!(pos(&state, "alice"), BTC);
++    assert_eq!(pos(&state, "bob"), -BTC);
++    assert_eq!(locked(&state, "alice"), 0);
++    // Bob's maker margin is released once his order fully fills.
++    assert_eq!(locked(&state, "bob"), 0);
++    assert!(state.orders_by_address("alice").is_empty());
++    assert!(state.orderbook(SYM).unwrap().ask_levels(10).is_empty());
++}
++
++#[test]
++fn fok_rejected_has_no_effect() {
++    let mut state = setup();
++    let book_before = book_snapshot(&state);
++    let bob_locked = locked(&state, "bob");
++    let alice_balance = state.account("alice").unwrap().balance;
++
++    let r = place(
++        &mut state,
++        "alice",
++        Side::Bid,
++        PRICE,
++        2 * BTC,
++        OrderType::Fok,
++    );
++    assert!(is_fok_not_filled(r));
++
++    assert_eq!(book_snapshot(&state), book_before);
++    assert_eq!(locked(&state, "alice"), 0);
++    assert_eq!(locked(&state, "bob"), bob_locked);
++    assert_eq!(state.account("alice").unwrap().balance, alice_balance);
++    assert_eq!(pos(&state, "alice"), 0);
++    assert_eq!(pos(&state, "bob"), 0);
++    assert!(state.orders_by_address("alice").is_empty());
++}
++
++#[test]
++fn fok_limit_price_respected() {
++    let mut state = setup();
++    let r = place(
++        &mut state,
++        "alice",
++        Side::Bid,
++        PRICE - 100,
++        BTC,
++        OrderType::Fok,
++    );
++    assert!(is_fok_not_filled(r));
++    assert_eq!(pos(&state, "alice"), 0);
++    assert_eq!(locked(&state, "alice"), 0);
++}
++
++#[test]
++fn fok_self_trade_liquidity_excluded() {
++    let mut state = setup();
++    // Carol adds 1 BTC ask at a worse price; Bob wants 2 BTC but only Carol's
++    // order is tradeable for him, so his FOK must be rejected.
++    place(
++        &mut state,
++        "carol",
++        Side::Ask,
++        PRICE + 100,
++        BTC,
++        OrderType::Gtc,
++    )
++    .unwrap();
++    let book_before = book_snapshot(&state);
++    let bob_locked = locked(&state, "bob");
++
++    let r = place(
++        &mut state,
++        "bob",
++        Side::Bid,
++        PRICE + 100,
++        2 * BTC,
++        OrderType::Fok,
++    );
++    assert!(is_fok_not_filled(r));
++    assert_eq!(book_snapshot(&state), book_before);
++    assert_eq!(locked(&state, "bob"), bob_locked);
++
++    // 1 BTC is fillable against Carol, skipping Bob's own ask.
++    place(
++        &mut state,
++        "bob",
++        Side::Bid,
++        PRICE + 100,
++        BTC,
++        OrderType::Fok,
++    )
++    .unwrap();
++    assert_eq!(pos(&state, "bob"), BTC);
++    assert_eq!(pos(&state, "carol"), -BTC);
++    assert_eq!(locked(&state, "bob"), bob_locked);
++    assert_eq!(state.orders_by_address("bob").len(), 1);
++}
++
++#[test]
++fn fok_is_deterministic_across_states() {
++    let run = || {
++        let mut s = setup();
++        let _ = place(&mut s, "alice", Side::Bid, PRICE, 2 * BTC, OrderType::Fok);
++        place(&mut s, "alice", Side::Bid, PRICE, BTC / 2, OrderType::Fok).unwrap();
++        s.compute_state_hash_full()
++    };
++    assert_eq!(run(), run());
++}
+diff --git a/tests/loc_baseline.txt b/tests/loc_baseline.txt
+index fb16f6d..3d58527 100644
+--- a/tests/loc_baseline.txt
++++ b/tests/loc_baseline.txt
+@@ -9,7 +9,7 @@
+ 619 src/app/liquidation.rs
+ 564 src/app/market_maker/strategy.rs
+ 862 src/app/mempool.rs
+-789 src/app/orderbook/matching.rs
++784 src/app/orderbook/matching.rs
+ 1284 src/app/state/consensus.rs
+ 747 src/app/state/execution.rs
+ 609 src/app/state/mod.rs
+diff --git a/web/components/trading/OrderTypeSelector.tsx b/web/components/trading/OrderTypeSelector.tsx
+index cfa3a88..6d741f8 100644
+--- a/web/components/trading/OrderTypeSelector.tsx
++++ b/web/components/trading/OrderTypeSelector.tsx
+@@ -70,6 +70,18 @@ export function OrderTypeSelector({
+           >
+             IOC
+           </button>
++          <button
++            type="button"
++            className={`flex-1 rounded px-2 py-1 text-xs transition-colors ${
++              tif === "fok"
++                ? "bg-accent/20 text-accent"
++                : "text-text-muted hover:text-text-secondary"
++            }`}
++            onClick={() => onTifChange("fok")}
++            title="Fill or Kill - fill the entire order immediately, or reject it"
++          >
++            FOK
++          </button>
+           <button
+             type="button"
+             className={`flex-1 rounded px-2 py-1 text-xs transition-colors ${
+diff --git a/web/lib/api.ts b/web/lib/api.ts
+index 6e143be..9b5a15f 100644
+--- a/web/lib/api.ts
++++ b/web/lib/api.ts
+@@ -62,7 +62,7 @@ export interface SignedTransaction {
+   order?: {
+     symbol: string;
+     side: number; // 1=Buy, 2=Sell
+-    type: number; // 1=GTC, 2=IOC, 3=ALO
++    type: number; // 1=GTC, 2=IOC, 3=ALO, 4=FOK
+     price: string; // BigInt as string
+     qty: string; // BigInt as string
+     nonce: string; // BigInt as string
+diff --git a/web/lib/types.ts b/web/lib/types.ts
+index 27d8472..9bc0ae1 100644
+--- a/web/lib/types.ts
++++ b/web/lib/types.ts
+@@ -2,13 +2,14 @@
+ 
+ export type Side = "buy" | "sell";
+ export type OrderType = "limit" | "market";
+-export type TimeInForce = "gtc" | "ioc" | "alo";
++export type TimeInForce = "gtc" | "ioc" | "alo" | "fok";
+ 
+-// TIF codes for API (matches backend: 1=GTC, 2=IOC, 3=ALO)
++// TIF codes for API (matches backend: 1=GTC, 2=IOC, 3=ALO, 4=FOK)
+ export const TIF_CODES = {
+   gtc: 1, // Good-til-Cancel: stays on book until filled/cancelled
+   ioc: 2, // Immediate-or-Cancel: fill immediately, cancel unfilled
+   alo: 3, // Add-Liquidity-Only (Post Only): rejected if would match
++  fok: 4, // Fill-or-Kill: fill entirely and immediately, or reject
+ } as const;
+ 
+ export interface PriceLevel {
+diff --git a/web/lib/wallet/types.ts b/web/lib/wallet/types.ts
+index c0bbad3..e148bbd 100644
+--- a/web/lib/wallet/types.ts
++++ b/web/lib/wallet/types.ts
+@@ -81,7 +81,7 @@ export interface WalletState {
+ export interface OrderToSign {
+   symbol: string;
+   side: number; // 1=Buy, 2=Sell
+-  type: number; // 1=GTC, 2=IOC, 3=ALO
++  type: number; // 1=GTC, 2=IOC, 3=ALO, 4=FOK
+   price: string; // BigInt as string
+   qty: string; // BigInt as string
+   nonce: string; // BigInt as string

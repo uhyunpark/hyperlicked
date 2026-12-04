@@ -1,0 +1,15 @@
+ src/api/routes/market.rs          |   7 +-
+ src/api/types.rs                  |  62 +----
+ src/api/types/market_info.rs      |  69 ++++++
+ src/app/mod.rs                    |  13 +-
+ src/app/state/admin.rs            | 121 ++++++++++
+ src/app/state/consensus.rs        | 482 +-------------------------------------
+ src/app/state/consensus_tests.rs  | 470 +++++++++++++++++++++++++++++++++++++
+ src/app/state/execution.rs        |  76 +-----
+ src/app/state/incremental_hash.rs |  25 ++
+ src/app/state/mod.rs              |  44 +---
+ src/app/state/trigger.rs          |  38 +++
+ src/storage/snapshot.rs           |   4 +
+ tests/loc_baseline.txt            |   8 +-
+ tests/market_pause_test.rs        | 373 +++++++++++++++++++++++++++++
+ 14 files changed, 1146 insertions(+), 646 deletions(-)

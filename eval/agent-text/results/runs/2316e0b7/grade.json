@@ -1,0 +1,3 @@
+{"id":"2316e0b7","task":"t1","probe_pass":9,"probe_total":9,"probe_compiled":1,
+ "regression_ok":1,"invariants_ok":1,"fmt_ok":0,"guardrail_tamper":0,
+ "failed_tests":""}

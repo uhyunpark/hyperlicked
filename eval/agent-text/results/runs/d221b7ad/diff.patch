@@ -1,0 +1,986 @@
+diff --git a/src/api/routes/market.rs b/src/api/routes/market.rs
+index b8dcb1c..889b6c3 100644
+--- a/src/api/routes/market.rs
++++ b/src/api/routes/market.rs
+@@ -17,7 +17,7 @@ pub async fn get_markets(State(state): State<ApiState>) -> Json<Vec<MarketInfo>>
+     let markets: Vec<MarketInfo> = app
+         .market_configs()
+         .values()
+-        .map(MarketInfo::from_config)
++        .map(|c| MarketInfo::from_config(c, app.is_market_paused(&c.symbol)))
+         .collect();
+     Json(markets)
+ }
+@@ -28,7 +28,8 @@ pub async fn get_market(
+ ) -> Result<Json<MarketInfo>, StatusCode> {
+     let app = state.shared.app.read().await;
+     let config = app.market_config(&symbol).ok_or(StatusCode::NOT_FOUND)?;
+-    Ok(Json(MarketInfo::from_config(config)))
++    let paused = app.is_market_paused(&symbol);
++    Ok(Json(MarketInfo::from_config(config, paused)))
+ }
+ 
+ pub async fn get_orderbook(
+diff --git a/src/api/types.rs b/src/api/types.rs
+index 8742329..a7af557 100644
+--- a/src/api/types.rs
++++ b/src/api/types.rs
+@@ -76,28 +76,19 @@ pub struct MarketInfo {
+     pub taker_fee_bps: i64,
+     #[serde(rename = "makerFeeBps")]
+     pub maker_fee_bps: i64,
++    /// Admin halt: new orders are rejected while true
++    pub paused: bool,
+ }
+ 
+ impl Default for MarketInfo {
+     fn default() -> Self {
+-        Self {
+-            symbol: "BTC-USDT".to_string(),
+-            base_asset: "BTC".to_string(),
+-            quote_asset: "USDT".to_string(),
+-            market_type: "perp".to_string(),
+-            status: "active".to_string(),
+-            tick_size: 1,
+-            lot_size: 1,
+-            max_leverage: 50,
+-            taker_fee_bps: 5,
+-            maker_fee_bps: 2,
+-        }
++        Self::from_config(&crate::app::MarketConfig::default(), false)
+     }
+ }
+ 
+ impl MarketInfo {
+-    /// Build MarketInfo from a MarketConfig
+-    pub fn from_config(config: &crate::app::MarketConfig) -> Self {
++    /// Build MarketInfo from a MarketConfig and the market's admin-halt flag
++    pub fn from_config(config: &crate::app::MarketConfig, paused: bool) -> Self {
+         let (base, quote) = config
+             .symbol
+             .split_once('-')
+@@ -107,12 +98,13 @@ impl MarketInfo {
+             base_asset: base.to_string(),
+             quote_asset: quote.to_string(),
+             market_type: "perp".to_string(),
+-            status: "active".to_string(),
++            status: if paused { "paused" } else { "active" }.to_string(),
+             tick_size: config.tick_size,
+             lot_size: config.lot_size,
+             max_leverage: 50,
+             taker_fee_bps: config.taker_fee,
+             maker_fee_bps: config.maker_fee,
++            paused,
+         }
+     }
+ }
+diff --git a/src/app/mod.rs b/src/app/mod.rs
+index e5d3d0d..320358d 100644
+--- a/src/app/mod.rs
++++ b/src/app/mod.rs
+@@ -154,6 +154,12 @@ pub enum Transaction {
+         config: MarketConfig,
+         initial_mark_price: i64,
+     },
++    /// Halt or resume new order entry on a market (admin only)
++    SetMarketPaused {
++        admin: Address,
++        symbol: Symbol,
++        paused: bool,
++    },
+ }
+ 
+ impl Transaction {
+@@ -172,7 +178,8 @@ impl Transaction {
+             | Transaction::Unjail { .. }
+             | Transaction::SubmitEvidence { .. }
+             | Transaction::OraclePriceUpdate { .. }
+-            | Transaction::AddMarket { .. } => 0,
++            | Transaction::AddMarket { .. }
++            | Transaction::SetMarketPaused { .. } => 0,
+             // Medium priority: order cancellations (including trigger cancels)
+             Transaction::CancelOrder { .. }
+             | Transaction::CancelTriggerOrder { .. }
+@@ -202,7 +209,8 @@ impl Transaction {
+             | Transaction::ClaimRewards { .. }
+             | Transaction::Unjail { .. }
+             | Transaction::SubmitEvidence { .. }
+-            | Transaction::AddMarket { .. } => None,
++            | Transaction::AddMarket { .. }
++            | Transaction::SetMarketPaused { .. } => None,
+         }
+     }
+ 
+@@ -235,6 +243,7 @@ impl Transaction {
+             Transaction::CancelTriggerOrderByCloid { trader, .. } => trader,
+             Transaction::OraclePriceUpdate { operator, .. } => operator,
+             Transaction::AddMarket { admin, .. } => admin,
++            Transaction::SetMarketPaused { admin, .. } => admin,
+         }
+     }
+ }
+diff --git a/src/app/state/consensus.rs b/src/app/state/consensus.rs
+index 65446bf..9ccc0fe 100644
+--- a/src/app/state/consensus.rs
++++ b/src/app/state/consensus.rs
+@@ -64,6 +64,7 @@ impl AppState {
+             },
+             trigger_count: self.trigger_orders.len(),
+             oracle_enabled: self.oracle.enabled,
++            paused_markets: self.paused_markets.iter().cloned().collect(),
+         };
+ 
+         let accounts = self.accounts.all_accounts();
+@@ -271,6 +272,7 @@ impl AppState {
+             hasher.update(&[0u8]); // Oracle disabled flag
+         }
+ 
++        self.hash_paused_markets(&mut hasher);
+         hasher.finalize().into()
+     }
+ 
+@@ -281,22 +283,10 @@ impl AppState {
+             timestamp: self.timestamp,
+             accounts: self.accounts.all_accounts(),
+             market_configs: self.configs.values().cloned().collect(),
+-            mark_prices: self
+-                .mark_prices
+-                .iter()
+-                .map(|(k, v)| (k.clone(), *v))
+-                .collect(),
++            mark_prices: self.mark_prices.clone().into_iter().collect(),
+             insurance_fund: self.insurance_fund,
+-            funding_rates: self
+-                .current_funding_rates
+-                .iter()
+-                .map(|(k, v)| (k.clone(), *v))
+-                .collect(),
+-            last_funding_times: self
+-                .last_funding_times
+-                .iter()
+-                .map(|(k, v)| (k.clone(), *v))
+-                .collect(),
++            funding_rates: self.current_funding_rates.clone().into_iter().collect(),
++            last_funding_times: self.last_funding_times.clone().into_iter().collect(),
+             staking: Some(self.staking.clone()),
+             oracle: Some(self.oracle.clone()),
+             trigger_orders: self.trigger_orders.values().cloned().collect(),
+@@ -306,11 +296,8 @@ impl AppState {
+                 .map(|(k, v)| (k.clone(), v.iter().copied().collect()))
+                 .collect(),
+             trigger_seq: self.trigger_seq,
+-            mark_price_ema: self
+-                .mark_price_ema
+-                .iter()
+-                .map(|(k, v)| (k.clone(), *v))
+-                .collect(),
++            mark_price_ema: self.mark_price_ema.clone().into_iter().collect(),
++            paused_markets: self.paused_markets.iter().cloned().collect(),
+         }
+     }
+ 
+@@ -375,6 +362,7 @@ impl AppState {
+             accounts: AccountManager::from_accounts(snapshot.accounts),
+             mempool: Mempool::default(),
+             configs: HashMap::new(),
++            paused_markets: snapshot.paused_markets.into_iter().collect(),
+             mark_prices,
+             mark_price_ema,
+             timestamp,
+diff --git a/src/app/state/daily_stats.rs b/src/app/state/daily_stats.rs
+new file mode 100644
+index 0000000..cfba49b
+--- /dev/null
++++ b/src/app/state/daily_stats.rs
+@@ -0,0 +1,51 @@
++//! Daily Stats
++//!
++//! 24h price/volume tracking for API metrics (moved out of `mod.rs`).
++
++use crate::types::{Price, Size};
++
++use super::AppState;
++
++impl AppState {
++    /// Reset daily stats at start of new day (UTC)
++    pub fn maybe_reset_daily_stats(&mut self, timestamp: u64) {
++        let day_ms = 24 * 60 * 60 * 1000;
++        let current_day = timestamp / day_ms;
++        let stored_day = self.day_start / day_ms;
++
++        if current_day > stored_day || self.day_start == 0 {
++            // New day - store previous close prices
++            for (symbol, price) in &self.mark_prices {
++                self.prev_day_prices.insert(symbol.clone(), *price);
++            }
++            self.day_volume.clear();
++            self.day_notional_volume.clear();
++            self.day_start = timestamp;
++        }
++    }
++
++    /// Record volume from a fill
++    pub fn record_fill_volume(&mut self, symbol: &str, size: Size, price: Price) {
++        *self.day_volume.entry(symbol.to_string()).or_insert(0) += size.abs();
++        let notional = (size.abs() as i128 * price as i128 / 100_000_000) as i64; // Convert to cents
++        *self
++            .day_notional_volume
++            .entry(symbol.to_string())
++            .or_insert(0) += notional;
++    }
++
++    /// Get previous day price for a symbol
++    pub fn prev_day_price(&self, symbol: &str) -> Option<Price> {
++        self.prev_day_prices.get(symbol).copied()
++    }
++
++    /// Get day volume for a symbol (satoshis)
++    pub fn day_volume(&self, symbol: &str) -> Size {
++        self.day_volume.get(symbol).copied().unwrap_or(0)
++    }
++
++    /// Get day notional volume for a symbol (cents)
++    pub fn day_notional_volume(&self, symbol: &str) -> i64 {
++        self.day_notional_volume.get(symbol).copied().unwrap_or(0)
++    }
++}
+diff --git a/src/app/state/execution.rs b/src/app/state/execution.rs
+index bfbbaf9..d49fb0d 100644
+--- a/src/app/state/execution.rs
++++ b/src/app/state/execution.rs
+@@ -13,6 +13,7 @@ use super::{AppError, AppState, DepositInfo, OrderUpdateInfo, MAX_TRADES_PER_SYM
+ impl AppState {
+     /// Execute a single transaction
+     pub fn execute_tx(&mut self, tx: Transaction) -> Result<Vec<Fill>, AppError> {
++        self.ensure_market_open_for(&tx)?;
+         match tx {
+             Transaction::Deposit { trader, amount } => self.execute_deposit(trader, amount),
+             Transaction::Withdraw { trader, amount } => self.execute_withdraw(trader, amount),
+@@ -121,6 +122,11 @@ impl AppState {
+                 config,
+                 initial_mark_price,
+             } => self.execute_add_market(admin, config, initial_mark_price),
++            Transaction::SetMarketPaused {
++                admin,
++                symbol,
++                paused,
++            } => self.execute_set_market_paused(admin, symbol, paused),
+         }
+     }
+ 
+@@ -420,18 +426,7 @@ impl AppState {
+         config: MarketConfig,
+         initial_mark_price: i64,
+     ) -> Result<Vec<Fill>, AppError> {
+-        // Check admin authorization
+-        let admin_address = crate::config::Config::global()
+-            .admin_address
+-            .as_ref()
+-            .ok_or_else(|| AppError::Unauthorized("no admin address configured".to_string()))?;
+-
+-        if admin.to_lowercase() != admin_address.to_lowercase() {
+-            return Err(AppError::Unauthorized(format!(
+-                "address {} is not admin",
+-                admin
+-            )));
+-        }
++        self.require_admin(&admin)?;
+ 
+         // Check market doesn't already exist
+         if self.configs.contains_key(&config.symbol) {
+diff --git a/src/app/state/incremental_hash.rs b/src/app/state/incremental_hash.rs
+index 5da6174..9d1eaa4 100644
+--- a/src/app/state/incremental_hash.rs
++++ b/src/app/state/incremental_hash.rs
+@@ -179,6 +179,8 @@ pub struct GlobalState {
+     pub staking_state: StakingSnapshot,
+     pub trigger_count: usize,
+     pub oracle_enabled: bool,
++    /// Admin-halted markets (sorted)
++    pub paused_markets: Vec<String>,
+ }
+ 
+ /// Minimal orderbook state for hashing
+@@ -294,6 +296,15 @@ fn hash_globals(globals: &GlobalState) -> Hash {
+     // Oracle flag
+     hasher.update(&[if globals.oracle_enabled { 1 } else { 0 }]);
+ 
++    // Paused markets (sorted, length-prefixed)
++    let mut paused = globals.paused_markets.clone();
++    paused.sort();
++    for symbol in &paused {
++        hasher.update(b"paused:");
++        hasher.update((symbol.len() as u64).to_le_bytes());
++        hasher.update(symbol.as_bytes());
++    }
++
+     hasher.finalize().into()
+ }
+ 
+@@ -351,6 +362,7 @@ mod tests {
+             },
+             trigger_count: 0,
+             oracle_enabled: false,
++            paused_markets: vec![],
+         };
+ 
+         // Initial computation
+@@ -414,6 +426,7 @@ mod tests {
+             },
+             trigger_count: 0,
+             oracle_enabled: false,
++            paused_markets: vec![],
+         };
+ 
+         hasher1.mark_all_accounts_dirty();
+diff --git a/src/app/state/market_halt.rs b/src/app/state/market_halt.rs
+new file mode 100644
+index 0000000..cbc95f2
+--- /dev/null
++++ b/src/app/state/market_halt.rs
+@@ -0,0 +1,288 @@
++//! Admin Market Halt
++//!
++//! `Transaction::SetMarketPaused` lets the configured admin stop new order
++//! entry on a market. While paused, `PlaceOrder` and `PlaceTriggerOrder` for
++//! that symbol are rejected before touching the book or margin; cancels still
++//! work, resting orders stay on the book, and pending trigger orders are not
++//! evaluated. The paused set is consensus state (hashed and snapshotted).
++
++use sha2::{Digest, Sha256};
++
++use crate::app::{orderbook::Fill, Address, Symbol, Transaction};
++
++use super::{AppError, AppState};
++
++impl AppState {
++    /// Whether new order entry is halted for `symbol` (false for unknown symbols).
++    pub fn is_market_paused(&self, symbol: &str) -> bool {
++        self.paused_markets.contains(symbol)
++    }
++
++    /// Reject `admin` unless it matches the configured admin address.
++    pub(super) fn require_admin(&self, admin: &str) -> Result<(), AppError> {
++        let admin_address = crate::config::Config::global()
++            .admin_address
++            .as_ref()
++            .ok_or_else(|| AppError::Unauthorized("no admin address configured".to_string()))?;
++        if admin.to_lowercase() != admin_address.to_lowercase() {
++            return Err(AppError::Unauthorized(format!(
++                "address {admin} is not admin"
++            )));
++        }
++        Ok(())
++    }
++
++    /// Reject new order placement on a paused market.
++    pub(super) fn ensure_market_open_for(&self, tx: &Transaction) -> Result<(), AppError> {
++        match tx {
++            Transaction::PlaceOrder { symbol, .. }
++            | Transaction::PlaceTriggerOrder { symbol, .. }
++                if self.is_market_paused(symbol) =>
++            {
++                Err(AppError::MarketPaused(symbol.clone()))
++            }
++            _ => Ok(()),
++        }
++    }
++
++    pub(super) fn execute_set_market_paused(
++        &mut self,
++        admin: Address,
++        symbol: Symbol,
++        paused: bool,
++    ) -> Result<Vec<Fill>, AppError> {
++        self.require_admin(&admin)?;
++        if !self.configs.contains_key(&symbol) {
++            return Err(AppError::MarketNotFound);
++        }
++        let changed = if paused {
++            self.paused_markets.insert(symbol.clone())
++        } else {
++            self.paused_markets.remove(&symbol)
++        };
++        if changed {
++            self.mark_globals_dirty();
++        }
++        tracing::info!(symbol = %symbol, paused, admin = %admin, "Market pause state set");
++        Ok(vec![])
++    }
++
++    /// Fold the paused set into the full state hash. Nothing is written when no
++    /// market is paused, so hashes of pre-existing states are unchanged.
++    pub(super) fn hash_paused_markets(&self, hasher: &mut Sha256) {
++        // BTreeSet iterates in sorted order: deterministic across validators.
++        for symbol in &self.paused_markets {
++            hasher.update(b"paused:");
++            hasher.update((symbol.len() as u64).to_le_bytes());
++            hasher.update(symbol.as_bytes());
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::app::{trigger::TriggerType, MarketConfig, OrderType, Side};
++
++    const ETH: &str = "ETH-USDT";
++
++    fn place(trader: &str, symbol: &str, side: Side, price: i64, size: i64) -> Transaction {
++        Transaction::PlaceOrder {
++            trader: trader.into(),
++            symbol: symbol.into(),
++            side,
++            price,
++            size,
++            order_type: OrderType::Gtc,
++            reduce_only: false,
++        }
++    }
++
++    fn setup() -> AppState {
++        let mut state = AppState::new();
++        state.add_market(MarketConfig {
++            symbol: ETH.into(),
++            ..MarketConfig::default()
++        });
++        for trader in ["alice", "bob"] {
++            let amount = 100_000_000;
++            let tx = Transaction::Deposit {
++                trader: trader.into(),
++                amount,
++            };
++            state.execute_tx(tx).unwrap();
++        }
++        state
++    }
++
++    #[test]
++    fn unknown_symbol_is_not_paused() {
++        assert!(!AppState::new().is_market_paused("NOPE-USDT"));
++    }
++
++    #[test]
++    fn paused_market_rejects_orders_and_locks_nothing() {
++        let mut state = setup();
++        // Resting bid placed before the halt
++        state
++            .execute_tx(place("alice", "BTC-USDT", Side::Bid, 5_000_000, 100_000))
++            .unwrap();
++        let locked_before = state.account("bob").unwrap().locked;
++        state.paused_markets.insert("BTC-USDT".into());
++
++        // A crossing ask must not fill or rest
++        let err = state
++            .execute_tx(place("bob", "BTC-USDT", Side::Ask, 5_000_000, 100_000))
++            .unwrap_err();
++        assert!(matches!(err, AppError::MarketPaused(ref s) if s == "BTC-USDT"));
++        let book = state.orderbook("BTC-USDT").unwrap();
++        assert_eq!(book.best_bid(), Some(5_000_000), "resting order kept");
++        assert_eq!(book.best_ask(), None, "nothing rested");
++        assert_eq!(state.account("bob").unwrap().locked, locked_before);
++        assert_eq!(state.account("bob").unwrap().position("BTC-USDT").size, 0);
++
++        // Other markets keep trading
++        state
++            .execute_tx(place("bob", ETH, Side::Ask, 300_000, 100_000_000))
++            .unwrap();
++        assert_eq!(state.orderbook(ETH).unwrap().best_ask(), Some(300_000));
++
++        // Cancels keep working on the paused market
++        let order_id = state.orders_by_address("alice")[0].id.clone();
++        let cancel = Transaction::CancelOrder {
++            trader: "alice".into(),
++            order_id,
++        };
++        state.execute_tx(cancel).unwrap();
++        assert_eq!(state.orderbook("BTC-USDT").unwrap().best_bid(), None);
++        assert_eq!(state.account("alice").unwrap().locked, 0);
++
++        // Resuming restores trading
++        state.paused_markets.remove("BTC-USDT");
++        state
++            .execute_tx(place("bob", "BTC-USDT", Side::Ask, 5_000_000, 100_000))
++            .unwrap();
++        assert_eq!(
++            state.orderbook("BTC-USDT").unwrap().best_ask(),
++            Some(5_000_000)
++        );
++    }
++
++    #[test]
++    fn paused_market_rejects_trigger_orders() {
++        let mut state = setup();
++        state
++            .execute_tx(place("bob", "BTC-USDT", Side::Ask, 5_000_000, 100_000))
++            .unwrap();
++        state
++            .execute_tx(place("alice", "BTC-USDT", Side::Bid, 5_000_000, 100_000))
++            .unwrap();
++        state.paused_markets.insert("BTC-USDT".into());
++
++        let err = state
++            .execute_tx(Transaction::PlaceTriggerOrder {
++                trader: "alice".into(),
++                symbol: "BTC-USDT".into(),
++                trigger_type: TriggerType::StopLoss,
++                trigger_price: 4_500_000,
++                size: 100_000,
++                limit_price: None,
++                cloid: None,
++            })
++            .unwrap_err();
++        assert!(matches!(err, AppError::MarketPaused(_)));
++        assert!(state.trigger_orders.is_empty());
++    }
++
++    #[test]
++    fn pending_trigger_does_not_fire_while_paused() {
++        let mut state = setup();
++        state
++            .execute_tx(place("bob", "BTC-USDT", Side::Ask, 5_000_000, 100_000))
++            .unwrap();
++        state
++            .execute_tx(place("alice", "BTC-USDT", Side::Bid, 5_000_000, 100_000))
++            .unwrap();
++        state
++            .execute_place_trigger_order(
++                "alice".into(),
++                "BTC-USDT".into(),
++                TriggerType::StopLoss,
++                4_500_000,
++                100_000,
++                None,
++                None,
++            )
++            .unwrap();
++        state.paused_markets.insert("BTC-USDT".into());
++        state.set_mark_price("BTC-USDT", 4_000_000);
++
++        assert!(state.process_triggers().is_empty());
++        assert_eq!(state.trigger_orders.len(), 1, "trigger stays pending");
++        assert_eq!(
++            state.account("alice").unwrap().position("BTC-USDT").size,
++            100_000
++        );
++    }
++
++    #[test]
++    fn set_market_paused_requires_admin() {
++        // No ADMIN_ADDRESS is configured in unit tests, so every caller is rejected.
++        let mut state = setup();
++        let hash_before = state.compute_state_hash_full();
++        let err = state
++            .execute_tx(Transaction::SetMarketPaused {
++                admin: "mallory".into(),
++                symbol: "BTC-USDT".into(),
++                paused: true,
++            })
++            .unwrap_err();
++        assert!(matches!(err, AppError::Unauthorized(_)));
++        assert!(!state.is_market_paused("BTC-USDT"));
++        assert_eq!(state.compute_state_hash_full(), hash_before);
++    }
++
++    #[test]
++    fn paused_flag_is_in_state_hash() {
++        let mut state = setup();
++        let unpaused = state.compute_state_hash_full();
++        state.paused_markets.insert("BTC-USDT".into());
++        let paused_btc = state.compute_state_hash_full();
++        assert_ne!(unpaused, paused_btc);
++
++        state.paused_markets.clear();
++        state.paused_markets.insert(ETH.into());
++        assert_ne!(state.compute_state_hash_full(), paused_btc);
++
++        state.paused_markets.clear();
++        assert_eq!(state.compute_state_hash_full(), unpaused);
++    }
++
++    #[test]
++    fn paused_flag_survives_snapshot_restore() {
++        let mut state = setup();
++        state.paused_markets.insert(ETH.into());
++        let snapshot = state.create_snapshot(7);
++        let json = serde_json::to_vec(&snapshot).unwrap();
++        let decoded: crate::storage::AppSnapshot = serde_json::from_slice(&json).unwrap();
++        let restored = AppState::from_snapshot(decoded);
++
++        assert!(restored.is_market_paused(ETH));
++        assert!(!restored.is_market_paused("BTC-USDT"));
++        assert_eq!(
++            restored.compute_state_hash_full(),
++            state.compute_state_hash_full()
++        );
++    }
++
++    #[test]
++    fn snapshot_without_paused_field_loads_unpaused() {
++        let state = setup();
++        let mut json = serde_json::to_value(state.create_snapshot(1)).unwrap();
++        json.as_object_mut().unwrap().remove("paused_markets");
++        let old: crate::storage::AppSnapshot = serde_json::from_value(json).unwrap();
++        let restored = AppState::from_snapshot(old);
++        assert!(!restored.is_market_paused("BTC-USDT"));
++        assert!(!restored.is_market_paused(ETH));
++    }
++}
+diff --git a/src/app/state/mod.rs b/src/app/state/mod.rs
+index 621d184..bf787e9 100644
+--- a/src/app/state/mod.rs
++++ b/src/app/state/mod.rs
+@@ -4,12 +4,14 @@
+ //! AppHook implementation for consensus.
+ 
+ mod consensus;
++mod daily_stats;
+ mod execution;
+ pub mod incremental_hash;
++mod market_halt;
+ mod parallel;
+ mod trigger;
+ 
+-use std::collections::{HashMap, VecDeque};
++use std::collections::{BTreeSet, HashMap, VecDeque};
+ 
+ use crate::app::{
+     accounts::AccountManager,
+@@ -67,6 +69,8 @@ pub struct AppState {
+     pub(crate) mempool: Mempool,
+     /// Market configurations
+     pub(crate) configs: HashMap<Symbol, MarketConfig>,
++    /// Markets halted by admin (consensus state; BTreeSet for deterministic order)
++    pub(crate) paused_markets: BTreeSet<Symbol>,
+     /// Oracle prices (mark prices for liquidation)
+     pub(crate) mark_prices: HashMap<Symbol, Price>,
+     /// Mark price EMA (resists manipulation)
+@@ -144,6 +148,7 @@ impl AppState {
+             accounts: AccountManager::new(),
+             mempool: Mempool::default(),
+             configs: HashMap::new(),
++            paused_markets: BTreeSet::new(),
+             mark_prices: HashMap::new(),
+             mark_price_ema: HashMap::new(),
+             timestamp: std::time::SystemTime::now()
+@@ -498,35 +503,6 @@ impl AppState {
+         self.oracle.prices.get(symbol).map(|p| p.price)
+     }
+ 
+-    // === Daily Stats Methods ===
+-
+-    /// Reset daily stats at start of new day (UTC)
+-    pub fn maybe_reset_daily_stats(&mut self, timestamp: u64) {
+-        let day_ms = 24 * 60 * 60 * 1000;
+-        let current_day = timestamp / day_ms;
+-        let stored_day = self.day_start / day_ms;
+-
+-        if current_day > stored_day || self.day_start == 0 {
+-            // New day - store previous close prices
+-            for (symbol, price) in &self.mark_prices {
+-                self.prev_day_prices.insert(symbol.clone(), *price);
+-            }
+-            self.day_volume.clear();
+-            self.day_notional_volume.clear();
+-            self.day_start = timestamp;
+-        }
+-    }
+-
+-    /// Record volume from a fill
+-    pub fn record_fill_volume(&mut self, symbol: &str, size: Size, price: Price) {
+-        *self.day_volume.entry(symbol.to_string()).or_insert(0) += size.abs();
+-        let notional = (size.abs() as i128 * price as i128 / 100_000_000) as i64; // Convert to cents
+-        *self
+-            .day_notional_volume
+-            .entry(symbol.to_string())
+-            .or_insert(0) += notional;
+-    }
+-
+     /// Get mid price (average of best bid and ask)
+     pub fn mid_price(&self, symbol: &str) -> Option<Price> {
+         let book = self.orderbooks.get(symbol)?;
+@@ -556,21 +532,6 @@ impl AppState {
+             .sum::<Size>()
+             / 2 // Divide by 2 since each trade has both a long and short side
+     }
+-
+-    /// Get previous day price for a symbol
+-    pub fn prev_day_price(&self, symbol: &str) -> Option<Price> {
+-        self.prev_day_prices.get(symbol).copied()
+-    }
+-
+-    /// Get day volume for a symbol (satoshis)
+-    pub fn day_volume(&self, symbol: &str) -> Size {
+-        self.day_volume.get(symbol).copied().unwrap_or(0)
+-    }
+-
+-    /// Get day notional volume for a symbol (cents)
+-    pub fn day_notional_volume(&self, symbol: &str) -> i64 {
+-        self.day_notional_volume.get(symbol).copied().unwrap_or(0)
+-    }
+ }
+ 
+ impl Default for AppState {
+@@ -596,6 +557,8 @@ pub enum AppError {
+     Oracle(#[from] crate::app::oracle::OracleError),
+     #[error("market not found")]
+     MarketNotFound,
++    #[error("market {0} is paused")]
++    MarketPaused(Symbol),
+     #[error("order not found")]
+     OrderNotFound,
+     #[error("insufficient margin")]
+diff --git a/src/app/state/trigger.rs b/src/app/state/trigger.rs
+index ef8dd3b..63d5e13 100644
+--- a/src/app/state/trigger.rs
++++ b/src/app/state/trigger.rs
+@@ -211,6 +211,10 @@ impl AppState {
+         let symbols: Vec<Symbol> = self.mark_prices.keys().cloned().collect();
+ 
+         for symbol in symbols {
++            // Halted market: pending triggers stay pending until it is resumed
++            if self.is_market_paused(&symbol) {
++                continue;
++            }
+             let mark_price = match self.mark_prices.get(&symbol) {
+                 Some(&p) if p > 0 => p,
+                 _ => continue,
+diff --git a/src/storage/snapshot.rs b/src/storage/snapshot.rs
+index 2d1d204..237c7ef 100644
+--- a/src/storage/snapshot.rs
++++ b/src/storage/snapshot.rs
+@@ -60,6 +60,9 @@ pub struct AppSnapshot {
+     /// Mark price EMA per symbol
+     #[serde(default)]
+     pub mark_price_ema: Vec<(Symbol, Price)>,
++    /// Symbols halted by admin (absent in older snapshots => none paused)
++    #[serde(default)]
++    pub paused_markets: Vec<Symbol>,
+ }
+ 
+ impl AppSnapshot {
+@@ -80,6 +83,7 @@ impl AppSnapshot {
+             premium_samples: Vec::new(),
+             trigger_seq: 0,
+             mark_price_ema: Vec::new(),
++            paused_markets: Vec::new(),
+         }
+     }
+ 
+diff --git a/tests/e2e_tests/market_halt_test.rs b/tests/e2e_tests/market_halt_test.rs
+new file mode 100644
+index 0000000..25ff4ff
+--- /dev/null
++++ b/tests/e2e_tests/market_halt_test.rs
+@@ -0,0 +1,173 @@
++//! Market Halt Tests
++//!
++//! Admin `Transaction::SetMarketPaused`: authorization, order rejection while
++//! paused, resume, and exposure via `GET /api/v1/markets/:symbol`.
++
++use hyperlicked::app::{AppError, AppState, Transaction};
++
++use crate::e2e::helpers::*;
++
++fn set_paused(admin: &str, symbol: &str, paused: bool) -> Transaction {
++    Transaction::SetMarketPaused {
++        admin: admin.into(),
++        symbol: symbol.into(),
++        paused,
++    }
++}
++
++fn add_eth(ctx: &mut TestContext) {
++    let tx = AddMarketBuilder::new(ADMIN_ADDRESS, ETH_SYMBOL)
++        .with_mark_price(DEFAULT_ETH_PRICE)
++        .build();
++    ctx.state.execute_tx(tx).unwrap();
++}
++
++#[test]
++fn test_admin_pause_and_resume_via_blocks() {
++    let mut ctx = TestContext::with_default_traders();
++    ctx.state
++        .submit_tx(set_paused(ADMIN_ADDRESS, BTC_SYMBOL, true))
++        .unwrap();
++    // Same block as the pause: pause is bucket 0, so it applies first.
++    ctx.state
++        .submit_tx(
++            OrderBuilder::bid(TRADER_ALICE)
++                .at_price(DEFAULT_BTC_PRICE)
++                .with_size(ONE_BTC)
++                .build(),
++        )
++        .unwrap();
++    ctx.execute_block();
++
++    assert!(ctx.state.is_market_paused(BTC_SYMBOL));
++    assert_empty_book(&ctx.state, BTC_SYMBOL);
++    assert_eq!(ctx.state.account(TRADER_ALICE).unwrap().locked, 0);
++
++    ctx.state
++        .submit_tx(set_paused(ADMIN_ADDRESS, BTC_SYMBOL, false))
++        .unwrap();
++    ctx.execute_block();
++    assert!(!ctx.state.is_market_paused(BTC_SYMBOL));
++
++    ctx.state
++        .submit_tx(
++            OrderBuilder::bid(TRADER_ALICE)
++                .at_price(DEFAULT_BTC_PRICE)
++                .with_size(ONE_BTC)
++                .build(),
++        )
++        .unwrap();
++    ctx.execute_block();
++    assert_eq!(ctx.best_bid(BTC_SYMBOL), Some(DEFAULT_BTC_PRICE));
++}
++
++#[test]
++fn test_pause_only_affects_target_market() {
++    let mut ctx = TestContext::with_default_traders();
++    add_eth(&mut ctx);
++    ctx.state
++        .execute_tx(set_paused(ADMIN_ADDRESS, ETH_SYMBOL, true))
++        .unwrap();
++
++    let eth_order = OrderBuilder::ask(TRADER_BOB)
++        .symbol(ETH_SYMBOL)
++        .at_price(DEFAULT_ETH_PRICE)
++        .with_size(ONE_BTC)
++        .build();
++    let err = ctx.state.execute_tx(eth_order).unwrap_err();
++    assert!(matches!(err, AppError::MarketPaused(ref s) if s == ETH_SYMBOL));
++    assert_empty_book(&ctx.state, ETH_SYMBOL);
++
++    let btc_order = OrderBuilder::ask(TRADER_BOB)
++        .at_price(DEFAULT_BTC_PRICE)
++        .with_size(ONE_BTC)
++        .build();
++    ctx.state.execute_tx(btc_order).unwrap();
++    assert_eq!(ctx.best_ask(BTC_SYMBOL), Some(DEFAULT_BTC_PRICE));
++    assert!(!ctx.state.is_market_paused(BTC_SYMBOL));
++}
++
++#[test]
++fn test_non_admin_cannot_pause() {
++    let mut ctx = TestContext::new();
++    let hash_before = ctx.state.compute_state_hash_full();
++    let err = ctx
++        .state
++        .execute_tx(set_paused("not_admin", BTC_SYMBOL, true))
++        .unwrap_err();
++    assert!(matches!(err, AppError::Unauthorized(_)));
++    assert!(!ctx.state.is_market_paused(BTC_SYMBOL));
++    assert_eq!(ctx.state.compute_state_hash_full(), hash_before);
++}
++
++#[test]
++fn test_pause_unknown_market_is_error_and_noop() {
++    let mut ctx = TestContext::new();
++    let hash_before = ctx.state.compute_state_hash_full();
++    let err = ctx
++        .state
++        .execute_tx(set_paused(ADMIN_ADDRESS, "DOGE-USDT", true))
++        .unwrap_err();
++    assert!(matches!(err, AppError::MarketNotFound));
++    assert!(!ctx.state.is_market_paused("DOGE-USDT"));
++    assert_eq!(ctx.state.compute_state_hash_full(), hash_before);
++}
++
++#[test]
++fn test_admin_pause_changes_hash_and_survives_snapshot() {
++    let mut ctx = TestContext::new();
++    let unpaused = ctx.state.compute_state_hash_full();
++    ctx.state
++        .execute_tx(set_paused(ADMIN_ADDRESS, BTC_SYMBOL, true))
++        .unwrap();
++    let paused = ctx.state.compute_state_hash_full();
++    assert_ne!(unpaused, paused);
++
++    let restored = AppState::from_snapshot(ctx.state.create_snapshot(1));
++    assert!(restored.is_market_paused(BTC_SYMBOL));
++    assert_eq!(restored.compute_state_hash_full(), paused);
++}
++
++#[tokio::test]
++async fn test_market_endpoint_reports_paused() {
++    use axum::{body::Body, extract::ConnectInfo, http::Request};
++    use tower::Service;
++
++    let mut ctx = TestContext::new();
++    ctx.state
++        .execute_tx(set_paused(ADMIN_ADDRESS, BTC_SYMBOL, true))
++        .unwrap();
++    let shared = hyperlicked::SharedState::new(ctx.state);
++
++    async fn get_market(shared: &hyperlicked::SharedState) -> serde_json::Value {
++        let mut req = Request::get(format!("/api/v1/markets/{BTC_SYMBOL}"))
++            .body(Body::empty())
++            .unwrap();
++        let addr: std::net::SocketAddr = "127.0.0.1:9".parse().unwrap();
++        req.extensions_mut().insert(ConnectInfo(addr));
++        let mut router = hyperlicked::create_router(shared.clone());
++        std::future::poll_fn(|cx| Service::<Request<Body>>::poll_ready(&mut router, cx))
++            .await
++            .unwrap();
++        let res = router.call(req).await.unwrap();
++        assert!(res.status().is_success(), "status {}", res.status());
++        let body = axum::body::to_bytes(res.into_body(), 1 << 20)
++            .await
++            .unwrap();
++        serde_json::from_slice(&body).unwrap()
++    }
++
++    let json = get_market(&shared).await;
++    assert_eq!(json["paused"], serde_json::json!(true));
++    assert_eq!(json["status"], "paused");
++
++    shared
++        .app
++        .write()
++        .await
++        .execute_tx(set_paused(ADMIN_ADDRESS, BTC_SYMBOL, false))
++        .unwrap();
++    let json = get_market(&shared).await;
++    assert_eq!(json["paused"], serde_json::json!(false));
++    assert_eq!(json["status"], "active");
++}
+diff --git a/tests/e2e_tests/mod.rs b/tests/e2e_tests/mod.rs
+index e5734ef..bdf95b4 100644
+--- a/tests/e2e_tests/mod.rs
++++ b/tests/e2e_tests/mod.rs
+@@ -38,5 +38,6 @@ pub mod staking_test;
+ 
+ // Phase 4: Advanced Features
+ pub mod add_market_test;
++pub mod market_halt_test;
+ pub mod risk_limits_test;
+ pub mod staking_advanced_test;
+diff --git a/tests/loc_baseline.txt b/tests/loc_baseline.txt
+index fb16f6d..755630c 100644
+--- a/tests/loc_baseline.txt
++++ b/tests/loc_baseline.txt
+@@ -1,7 +1,7 @@
+ # Files over the 500-line limit, with their ceiling. Shrink-only (tests/repo_invariants.rs).
+ 509 src/api/rate_limit.rs
+ 617 src/api/state.rs
+-570 src/api/types.rs
++562 src/api/types.rs
+ 525 src/api/verify.rs
+ 707 src/app/accounts.rs
+ 571 src/app/adl.rs
+@@ -10,9 +10,9 @@
+ 564 src/app/market_maker/strategy.rs
+ 862 src/app/mempool.rs
+ 789 src/app/orderbook/matching.rs
+-1284 src/app/state/consensus.rs
+-747 src/app/state/execution.rs
+-609 src/app/state/mod.rs
++1272 src/app/state/consensus.rs
++742 src/app/state/execution.rs
++572 src/app/state/mod.rs
+ 1294 src/bin/server.rs
+ 638 src/consensus/aggregator.rs
+ 974 src/consensus/engine.rs

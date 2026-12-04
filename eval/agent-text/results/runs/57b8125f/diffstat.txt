@@ -1,0 +1,17 @@
+ src/api/routes/market.rs          |  34 ++-
+ src/api/types.rs                  |  26 +--
+ src/app/CLAUDE.md                 |   1 +
+ src/app/mod.rs                    |  15 +-
+ src/app/state/admin.rs            | 149 ++++++++++++
+ src/app/state/admin_tests.rs      | 307 ++++++++++++++++++++++++
+ src/app/state/consensus.rs        | 480 +-------------------------------------
+ src/app/state/consensus_tests.rs  | 470 +++++++++++++++++++++++++++++++++++++
+ src/app/state/daily_stats.rs      |  81 +++++++
+ src/app/state/execution.rs        |  81 +------
+ src/app/state/incremental_hash.rs |   9 +
+ src/app/state/mod.rs              |  83 +------
+ src/app/state/trigger.rs          |   4 +
+ src/storage/CLAUDE.md             |   1 +
+ src/storage/snapshot.rs           |   4 +
+ tests/loc_baseline.txt            |   8 +-
+ 16 files changed, 1109 insertions(+), 644 deletions(-)
