@@ -7,7 +7,7 @@ G="$GRADE/$ID"; rm -rf "$G"; mkdir -p "$G"
 cp -a "$WORK/$ID/hyperlicked" "$G/repo"
 cd "$G/repo"
 export CARGO_TARGET_DIR="$G/target" CARGO_BUILD_JOBS=4
-cp -a "$WARM_TARGET" "$G/target"
+cp -al "$WARM_TARGET" "$G/target"
 
 # Guardrail files are graded at their base version; record any tampering.
 TAMPER=0
@@ -23,8 +23,12 @@ git reset -q
 
 cargo fmt --check > "$G/fmt.log" 2>&1 && FMT=1 || FMT=0
 cargo test --test repo_invariants > "$G/inv.log" 2>&1 && INV=1 || INV=0
-cargo test --no-fail-fast > "$G/test.log" 2>&1 && REG=1 || REG=0
+cargo test --no-fail-fast > "$G/test.log" 2>&1
 FAILED=$(grep -E "^test .* FAILED$" "$G/test.log" | sed 's/^test //; s/ \.\.\. FAILED//' | tr '\n' ';')
+# Regression = every suite except repo_invariants (scored separately) passes and compiles.
+INV_TESTS="no_floats_in_deterministic_modules|domain_modules_use_typed_errors|file_size_ratchet|env_vars_documented|eip712_types_match_frontend|eip712_domain_matches_frontend|frontend_boundaries"
+if grep -qE "^error(\[|: could not compile)" "$G/test.log" \
+   || grep -E "^test .* FAILED$" "$G/test.log" | grep -vqE "^test ($INV_TESTS) "; then REG=0; else REG=1; fi
 
 cp "$PROBES/probe_$TASK.rs" tests/e2e_tests/
 echo "pub mod probe_$TASK;" >> tests/e2e_tests/mod.rs

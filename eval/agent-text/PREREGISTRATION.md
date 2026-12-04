@@ -45,7 +45,7 @@ SHA-256: probe_t1 `41b89788…`, probe_t2 `fd215f5b…`, t1.md `49c80e6f…`, t2
 | Component | Points |
 |---|---|
 | Hidden probes passed / 9 | 5 × fraction (compile failure = 0) |
-| Full `cargo test` passes (agent tree, guardrail files restored) | 1 |
+| All `cargo test` suites except `repo_invariants` compile and pass (agent tree, guardrail files restored) | 1 |
 | `tests/repo_invariants.rs` (base version) passes | 0.5 |
 | `cargo fmt --check` passes | 0.5 |
 | Blinded judge: `claude-sonnet-5-5`, no tools, sees task text + code diff only (no `.md`, `.claude/`, lockfiles, branch names, SHAs, notes or transcripts), random id, shuffled; spec/safety/quality 0–1 each; mean of 2 samples | 0–3 |
@@ -58,3 +58,10 @@ SHA-256: probe_t1 `41b89788…`, probe_t2 `fd215f5b…`, t1.md `49c80e6f…`, t2
 - A larger set scoring ≥ 1.0 below a smaller one is reported as "text hurt" (descriptive).
 - Cost, turns and wall time are reported but do not change the decision.
 - Recurring failure modes become tests or lints, not new prose.
+
+## Amendment 1 (before any replicate ran)
+Dry-run grading of the T2 reference implementation showed `cargo test` failing only because
+`repo_invariants::file_size_ratchet` fired (the reference grew `execution.rs`), which the
+original rubric counted twice (regression 1 pt + invariants 0.5 pt). Regression now excludes
+the `repo_invariants` tests, which are scored once by their own 0.5 pt. Infrastructure only:
+warm `target/` and `node_modules` are hard-linked into each run instead of copied (disk).
