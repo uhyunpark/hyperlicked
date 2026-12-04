@@ -11,5 +11,5 @@
  * @see lib/websocket/useWebSocketConnection.ts
  */
 
-export { useWebSocketConnection } from './useWebSocketConnection'
-export * from './types'
+export * from "./types";
+export { useWebSocketConnection } from "./useWebSocketConnection";

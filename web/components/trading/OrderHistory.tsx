@@ -1,103 +1,103 @@
-'use client'
+"use client";
 
-import { useEffect, useState, useCallback } from 'react'
-import { useWallet } from '@/lib/useWallet'
-import { getOrders, convertPrice, convertSize, type ApiOrder } from '@/lib/api'
+import { useCallback, useEffect, useState } from "react";
+import { type ApiOrder, convertPrice, convertSize, getOrders } from "@/lib/api";
+import { useWallet } from "@/lib/useWallet";
 
 interface HistoricalOrder {
-  id: string
-  timestamp: number
-  symbol: string
-  side: 'buy' | 'sell'
-  type: 'limit' | 'market' | 'stop'
-  price: number
-  size: number
-  filled: number
-  status: 'filled' | 'cancelled' | 'expired' | 'rejected'
+  id: string;
+  timestamp: number;
+  symbol: string;
+  side: "buy" | "sell";
+  type: "limit" | "market" | "stop";
+  price: number;
+  size: number;
+  filled: number;
+  status: "filled" | "cancelled" | "expired" | "rejected";
 }
 
 // Format timestamp like Hyperliquid: "2025. 9. 20( 23H 18M 46S"
 function formatTimestamp(timestamp: number) {
-  const date = new Date(timestamp)
-  const y = date.getFullYear()
-  const m = date.getMonth() + 1
-  const d = date.getDate()
-  const h = date.getHours().toString().padStart(2, '0')
-  const min = date.getMinutes().toString().padStart(2, '0')
-  const s = date.getSeconds().toString().padStart(2, '0')
-  return `${y}. ${m}. ${d}( ${h}H ${min}M ${s}S`
+  const date = new Date(timestamp);
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  const h = date.getHours().toString().padStart(2, "0");
+  const min = date.getMinutes().toString().padStart(2, "0");
+  const s = date.getSeconds().toString().padStart(2, "0");
+  return `${y}. ${m}. ${d}( ${h}H ${min}M ${s}S`;
 }
 
 export function OrderHistory() {
-  const wallet = useWallet()
-  const [orders, setOrders] = useState<HistoricalOrder[]>([])
-  const [isLoading, setIsLoading] = useState(false)
+  const wallet = useWallet();
+  const [orders, setOrders] = useState<HistoricalOrder[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
   const fetchOrders = useCallback(async () => {
-    if (!wallet.address) return
+    if (!wallet.address) return;
 
-    setIsLoading(true)
+    setIsLoading(true);
     try {
-      const apiOrders = await getOrders(wallet.address)
+      const apiOrders = await getOrders(wallet.address);
 
       // Filter to only show historical orders (filled/cancelled)
       const history: HistoricalOrder[] = apiOrders
-        .filter(o => o.status === 'filled' || o.status === 'cancelled')
+        .filter((o) => o.status === "filled" || o.status === "cancelled")
         .map((o: ApiOrder) => ({
           id: o.id,
           timestamp: o.timestamp,
           symbol: o.symbol,
-          side: o.side as 'buy' | 'sell',
-          type: o.type as 'limit' | 'market' | 'stop',
+          side: o.side as "buy" | "sell",
+          type: o.type as "limit" | "market" | "stop",
           price: convertPrice(o.price),
           size: convertSize(o.size),
           filled: convertSize(o.filled),
-          status: o.status as 'filled' | 'cancelled'
+          status: o.status as "filled" | "cancelled",
         }))
-        .sort((a, b) => b.timestamp - a.timestamp) // Most recent first
+        .sort((a, b) => b.timestamp - a.timestamp); // Most recent first
 
-      setOrders(history)
+      setOrders(history);
     } catch (error) {
-      console.error('[order-history] Failed to fetch:', error)
-      setOrders([])
+      console.error("[order-history] Failed to fetch:", error);
+      setOrders([]);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }, [wallet.address])
+  }, [wallet.address]);
 
   useEffect(() => {
     if (!wallet.isConnected || !wallet.address) {
-      setOrders([])
-      return
+      setOrders([]);
+      return;
     }
 
-    fetchOrders()
+    fetchOrders();
     // Refresh every 10 seconds
-    const interval = setInterval(fetchOrders, 10000)
-    return () => clearInterval(interval)
-  }, [wallet.isConnected, wallet.address, fetchOrders])
+    const interval = setInterval(fetchOrders, 10000);
+    return () => clearInterval(interval);
+  }, [wallet.isConnected, wallet.address, fetchOrders]);
 
-  const getStatusColor = (status: HistoricalOrder['status']) => {
+  const getStatusColor = (status: HistoricalOrder["status"]) => {
     switch (status) {
-      case 'filled':
-        return 'text-long'
-      case 'cancelled':
-        return 'text-text-muted'
-      case 'expired':
-        return 'text-warning'
-      case 'rejected':
-        return 'text-short'
+      case "filled":
+        return "text-long";
+      case "cancelled":
+        return "text-text-muted";
+      case "expired":
+        return "text-warning";
+      case "rejected":
+        return "text-short";
       default:
-        return 'text-text-muted'
+        return "text-text-muted";
     }
-  }
+  };
 
   if (!wallet.isConnected) {
     return (
       <div className="flex h-full items-center justify-center text-text-muted">
         Connect wallet to view order history
       </div>
-    )
+    );
   }
 
   if (isLoading) {
@@ -105,7 +105,7 @@ export function OrderHistory() {
       <div className="flex h-full items-center justify-center text-text-muted">
         Loading order history...
       </div>
-    )
+    );
   }
 
   if (orders.length === 0) {
@@ -113,7 +113,7 @@ export function OrderHistory() {
       <div className="flex h-full items-center justify-center text-text-muted">
         No order history
       </div>
-    )
+    );
   }
 
   return (
@@ -133,22 +133,33 @@ export function OrderHistory() {
         </thead>
         <tbody>
           {orders.map((order) => {
-            const isBuy = order.side === 'buy'
-            const fillPercent = (order.filled / order.size) * 100
+            const isBuy = order.side === "buy";
+            const fillPercent = (order.filled / order.size) * 100;
 
             return (
               <tr
                 key={order.id}
                 className="border-b border-border/50 transition-colors hover:bg-bg-tertiary"
               >
-                <td className="px-4 py-2 text-text-muted">{formatTimestamp(order.timestamp)}</td>
-                <td className="px-4 py-2 font-medium text-text-primary">{order.symbol}</td>
-                <td className={`px-4 py-2 font-semibold ${isBuy ? 'text-long' : 'text-short'}`}>
-                  {isBuy ? 'Buy' : 'Sell'}
+                <td className="px-4 py-2 text-text-muted">
+                  {formatTimestamp(order.timestamp)}
                 </td>
-                <td className="px-4 py-2 text-text-secondary capitalize">{order.type}</td>
+                <td className="px-4 py-2 font-medium text-text-primary">
+                  {order.symbol}
+                </td>
+                <td
+                  className={`px-4 py-2 font-semibold ${isBuy ? "text-long" : "text-short"}`}
+                >
+                  {isBuy ? "Buy" : "Sell"}
+                </td>
+                <td className="px-4 py-2 text-text-secondary capitalize">
+                  {order.type}
+                </td>
                 <td className="px-4 py-2 text-right font-mono text-text-primary">
-                  ${order.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  $
+                  {order.price.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-text-primary">
                   {order.size.toFixed(4)}
@@ -156,14 +167,16 @@ export function OrderHistory() {
                 <td className="px-4 py-2 text-right font-mono text-text-secondary">
                   {fillPercent.toFixed(0)}%
                 </td>
-                <td className={`px-4 py-2 text-center font-medium capitalize ${getStatusColor(order.status)}`}>
+                <td
+                  className={`px-4 py-2 text-center font-medium capitalize ${getStatusColor(order.status)}`}
+                >
                   {order.status}
                 </td>
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
     </div>
-  )
+  );
 }

@@ -1,7 +1,7 @@
-'use client'
+"use client";
 
-import { ToastContainer } from './ui/Toast'
-import { ErrorBoundary, PageErrorFallback } from './ui/ErrorBoundary'
+import { ErrorBoundary, PageErrorFallback } from "./ui/ErrorBoundary";
+import { ToastContainer } from "./ui/Toast";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -9,5 +9,5 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       <ToastContainer />
     </ErrorBoundary>
-  )
+  );
 }

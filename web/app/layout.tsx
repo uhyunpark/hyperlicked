@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 
@@ -18,7 +18,8 @@ const ibmPlexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: "HyperLicked",
-  description: "HyperLicked is a decentralized exchange for trading cryptocurrencies.",
+  description:
+    "HyperLicked is a decentralized exchange for trading cryptocurrencies.",
 };
 
 export default function RootLayout({

@@ -1,71 +1,79 @@
-'use client'
+"use client";
 
-import { useEffect, useCallback, memo } from 'react'
-import { useTradingStore, useWalletStore } from '@/lib/store'
-import { cancelOrder, getOrders, convertPrice, convertSize } from '@/lib/api'
-import { toast } from '@/components/ui/Toast'
+import { memo, useCallback, useEffect } from "react";
+import { toast } from "@/components/ui/Toast";
+import { cancelOrder, convertPrice, convertSize, getOrders } from "@/lib/api";
+import { useTradingStore, useWalletStore } from "@/lib/store";
 
 function OpenOrdersInner() {
-  const openOrders = useTradingStore((s) => s.openOrders)
-  const setOpenOrders = useTradingStore((s) => s.setOpenOrders)
-  const address = useWalletStore((s) => s.address)
-  const isConnected = useWalletStore((s) => s.isConnected)
+  const openOrders = useTradingStore((s) => s.openOrders);
+  const setOpenOrders = useTradingStore((s) => s.setOpenOrders);
+  const address = useWalletStore((s) => s.address);
+  const isConnected = useWalletStore((s) => s.isConnected);
 
   // Fetch orders via REST as fallback (in case WebSocket isn't working)
   const fetchOrders = useCallback(async () => {
-    if (!address) return
+    if (!address) return;
     try {
-      const ordersData = await getOrders(address)
+      const ordersData = await getOrders(address);
       const orders = ordersData
-        .filter(o => o.status === 'open' || o.status === 'partial')
-        .map(o => {
-          const size = convertSize(o.size)
-          const filled = convertSize(o.filled)
-          const orderType: 'limit' | 'market' = o.type === 'market' ? 'market' : 'limit'
+        .filter((o) => o.status === "open" || o.status === "partial")
+        .map((o) => {
+          const size = convertSize(o.size);
+          const filled = convertSize(o.filled);
+          const orderType: "limit" | "market" =
+            o.type === "market" ? "market" : "limit";
           return {
             id: o.id,
             symbol: o.symbol,
-            side: o.side as 'buy' | 'sell',
+            side: o.side as "buy" | "sell",
             type: orderType,
             price: convertPrice(o.price),
             size,
             filled,
             remaining: size - filled,
-            status: o.status === 'partial' ? 'open' : o.status as 'open' | 'filled' | 'cancelled',
-            timestamp: o.timestamp
-          }
-        })
-      setOpenOrders(orders)
+            status:
+              o.status === "partial"
+                ? "open"
+                : (o.status as "open" | "filled" | "cancelled"),
+            timestamp: o.timestamp,
+          };
+        });
+      setOpenOrders(orders);
     } catch (error) {
-      console.error('[open-orders] Failed to fetch:', error)
+      console.error("[open-orders] Failed to fetch:", error);
     }
-  }, [address, setOpenOrders])
+  }, [address, setOpenOrders]);
 
   // Fetch on mount and periodically
   useEffect(() => {
-    if (!isConnected || !address) return
+    if (!isConnected || !address) return;
 
     // Fetch immediately
-    fetchOrders()
+    fetchOrders();
 
     // Refresh every 5 seconds
-    const interval = setInterval(fetchOrders, 5000)
-    return () => clearInterval(interval)
-  }, [isConnected, address, fetchOrders])
+    const interval = setInterval(fetchOrders, 5000);
+    return () => clearInterval(interval);
+  }, [isConnected, address, fetchOrders]);
 
-  const handleCancel = useCallback(async (orderId: string) => {
-    if (!address) {
-      toast.error('Not Connected', 'Please connect your wallet first')
-      return
-    }
-    try {
-      await cancelOrder(orderId, address)
-      toast.success('Order Cancelled', `Order ${orderId} cancelled`)
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error'
-      toast.error('Cancel Failed', message)
-    }
-  }, [address])
+  const handleCancel = useCallback(
+    async (orderId: string) => {
+      if (!address) {
+        toast.error("Not Connected", "Please connect your wallet first");
+        return;
+      }
+      try {
+        await cancelOrder(orderId, address);
+        toast.success("Order Cancelled", `Order ${orderId} cancelled`);
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : "Unknown error";
+        toast.error("Cancel Failed", message);
+      }
+    },
+    [address],
+  );
 
   return (
     <div className="flex h-full flex-col bg-bg-secondary">
@@ -82,7 +90,9 @@ function OpenOrdersInner() {
           </div>
         ) : (
           <table className="w-full text-xs">
-            <caption className="sr-only">Open orders with price, size, fill status, and actions</caption>
+            <caption className="sr-only">
+              Open orders with price, size, fill status, and actions
+            </caption>
             <thead className="sticky top-0 border-b border-border bg-bg-secondary">
               <tr className="text-text-muted">
                 <th className="px-4 py-2 text-left font-medium">Time</th>
@@ -98,24 +108,37 @@ function OpenOrdersInner() {
             </thead>
             <tbody>
               {openOrders.map((order) => {
-                const time = new Date(order.timestamp)
-                const timeStr = time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-                const isBuy = order.side === 'buy'
-                const fillPercent = (order.filled / order.size) * 100
+                const time = new Date(order.timestamp);
+                const timeStr = time.toLocaleTimeString("en-US", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+                const isBuy = order.side === "buy";
+                const fillPercent = (order.filled / order.size) * 100;
 
                 return (
                   <tr
                     key={order.id}
                     className="border-b border-border/50 transition-colors hover:bg-bg-tertiary"
                   >
-                    <td className="px-4 py-2 font-mono text-text-muted">{timeStr}</td>
-                    <td className="px-4 py-2 font-medium text-text-primary">{order.symbol}</td>
-                    <td className={`px-4 py-2 font-semibold ${isBuy ? 'text-long' : 'text-short'}`}>
+                    <td className="px-4 py-2 font-mono text-text-muted">
+                      {timeStr}
+                    </td>
+                    <td className="px-4 py-2 font-medium text-text-primary">
+                      {order.symbol}
+                    </td>
+                    <td
+                      className={`px-4 py-2 font-semibold ${isBuy ? "text-long" : "text-short"}`}
+                    >
                       {order.side.toUpperCase()}
                     </td>
-                    <td className="px-4 py-2 text-text-secondary">{order.type}</td>
+                    <td className="px-4 py-2 text-text-secondary">
+                      {order.type}
+                    </td>
                     <td className="px-4 py-2 text-right font-mono text-text-primary">
-                      {order.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {order.price.toLocaleString("en-US", {
+                        minimumFractionDigits: 2,
+                      })}
                     </td>
                     <td className="px-4 py-2 text-right font-mono text-text-primary">
                       {order.size.toFixed(4)}
@@ -130,6 +153,7 @@ function OpenOrdersInner() {
                     </td>
                     <td className="px-4 py-2 text-center">
                       <button
+                        type="button"
                         onClick={() => handleCancel(order.id)}
                         className="rounded border border-short/30 bg-short/10 px-2 py-1 text-short transition-colors hover:bg-short/20"
                       >
@@ -137,15 +161,15 @@ function OpenOrdersInner() {
                       </button>
                     </td>
                   </tr>
-                )
+                );
               })}
             </tbody>
           </table>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 // Export memoized component to prevent re-renders from parent state changes
-export const OpenOrders = memo(OpenOrdersInner)
+export const OpenOrders = memo(OpenOrdersInner);

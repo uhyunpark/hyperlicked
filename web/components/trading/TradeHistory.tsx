@@ -1,82 +1,87 @@
-'use client'
+"use client";
 
-import { useEffect, useState } from 'react'
-import { useWallet } from '@/lib/useWallet'
-import { useTradingStore } from '@/lib/store'
-import { getUserFills, ApiFill, convertPrice, convertSize } from '@/lib/api'
-import type { UserFill } from '@/lib/types'
+import { useEffect, useState } from "react";
+import {
+  type ApiFill,
+  convertPrice,
+  convertSize,
+  getUserFills,
+} from "@/lib/api";
+import { useTradingStore } from "@/lib/store";
+import type { UserFill } from "@/lib/types";
+import { useWallet } from "@/lib/useWallet";
 
 interface DisplayTrade {
-  id: string
-  timestamp: number
-  symbol: string
-  side: 'buy' | 'sell'
-  price: number
-  size: number
-  tradeValue: number
-  fee: number
-  isMaker: boolean
+  id: string;
+  timestamp: number;
+  symbol: string;
+  side: "buy" | "sell";
+  price: number;
+  size: number;
+  tradeValue: number;
+  fee: number;
+  isMaker: boolean;
 }
 
 // Format timestamp like Hyperliquid: "2025. 9. 20( 23H 18M 46S"
 function formatTimestamp(timestamp: number) {
-  const date = new Date(timestamp)
-  const y = date.getFullYear()
-  const m = date.getMonth() + 1
-  const d = date.getDate()
-  const h = date.getHours().toString().padStart(2, '0')
-  const min = date.getMinutes().toString().padStart(2, '0')
-  const s = date.getSeconds().toString().padStart(2, '0')
-  return `${y}. ${m}. ${d}( ${h}H ${min}M ${s}S`
+  const date = new Date(timestamp);
+  const y = date.getFullYear();
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  const h = date.getHours().toString().padStart(2, "0");
+  const min = date.getMinutes().toString().padStart(2, "0");
+  const s = date.getSeconds().toString().padStart(2, "0");
+  return `${y}. ${m}. ${d}( ${h}H ${min}M ${s}S`;
 }
 
 export function TradeHistory() {
-  const wallet = useWallet()
-  const selectedSymbol = useTradingStore((s) => s.selectedSymbol)
-  const userFills = useTradingStore((s) => s.userFills)
-  const setUserFills = useTradingStore((s) => s.setUserFills)
-  const [isLoading, setIsLoading] = useState(false)
-  const [initialLoadDone, setInitialLoadDone] = useState(false)
+  const wallet = useWallet();
+  const selectedSymbol = useTradingStore((s) => s.selectedSymbol);
+  const userFills = useTradingStore((s) => s.userFills);
+  const setUserFills = useTradingStore((s) => s.setUserFills);
+  const [isLoading, setIsLoading] = useState(false);
+  const [initialLoadDone, setInitialLoadDone] = useState(false);
 
   // Fetch initial fills on mount/wallet connect
   useEffect(() => {
     if (!wallet.isConnected || !wallet.address) {
-      setInitialLoadDone(false)
-      return
+      setInitialLoadDone(false);
+      return;
     }
 
-    const address = wallet.address
+    const address = wallet.address;
 
     const fetchInitialFills = async () => {
-      setIsLoading(true)
+      setIsLoading(true);
       try {
-        const data = await getUserFills(address, 100)
+        const data = await getUserFills(address, 100);
         const formatted: UserFill[] = data.map((f: ApiFill) => ({
           id: f.id,
           symbol: f.symbol,
-          side: f.side as 'buy' | 'sell',
+          side: f.side as "buy" | "sell",
           price: convertPrice(f.price),
           size: convertSize(f.size),
           fee: convertPrice(f.fee),
           isMaker: f.isMaker,
           timestamp: f.timestamp,
-        }))
-        setUserFills(formatted)
-        setInitialLoadDone(true)
+        }));
+        setUserFills(formatted);
+        setInitialLoadDone(true);
       } catch (error) {
-        console.error('[trade-history] Failed to fetch:', error)
+        console.error("[trade-history] Failed to fetch:", error);
       } finally {
-        setIsLoading(false)
+        setIsLoading(false);
       }
-    }
+    };
 
-    fetchInitialFills()
-  }, [wallet.isConnected, wallet.address, setUserFills])
+    fetchInitialFills();
+  }, [wallet.isConnected, wallet.address, setUserFills]);
 
   // Filter fills by selected symbol and convert to display format
   const displayTrades: DisplayTrade[] = userFills
-    .filter(f => f.symbol === selectedSymbol)
-    .map(f => ({
+    .filter((f) => f.symbol === selectedSymbol)
+    .map((f) => ({
       id: f.id,
       timestamp: f.timestamp,
       symbol: f.symbol,
@@ -86,14 +91,14 @@ export function TradeHistory() {
       tradeValue: f.price * f.size,
       fee: f.fee,
       isMaker: f.isMaker,
-    }))
+    }));
 
   if (!wallet.isConnected) {
     return (
       <div className="flex h-full items-center justify-center text-text-muted">
         Connect wallet to view trade history
       </div>
-    )
+    );
   }
 
   if (isLoading && !initialLoadDone) {
@@ -101,7 +106,7 @@ export function TradeHistory() {
       <div className="flex h-full items-center justify-center text-text-muted">
         Loading trade history...
       </div>
-    )
+    );
   }
 
   if (displayTrades.length === 0) {
@@ -109,7 +114,7 @@ export function TradeHistory() {
       <div className="flex h-full items-center justify-center text-text-muted">
         No trade history for {selectedSymbol}
       </div>
-    )
+    );
   }
 
   return (
@@ -129,38 +134,49 @@ export function TradeHistory() {
         </thead>
         <tbody>
           {displayTrades.map((trade) => {
-            const isBuy = trade.side === 'buy'
+            const isBuy = trade.side === "buy";
 
             return (
               <tr
                 key={trade.id}
                 className="border-b border-border/50 transition-colors hover:bg-bg-tertiary"
               >
-                <td className="px-4 py-2 text-text-muted">{formatTimestamp(trade.timestamp)}</td>
-                <td className="px-4 py-2 font-medium text-text-primary">{trade.symbol}</td>
-                <td className={`px-4 py-2 font-semibold ${isBuy ? 'text-long' : 'text-short'}`}>
-                  {isBuy ? 'Buy' : 'Sell'}
+                <td className="px-4 py-2 text-text-muted">
+                  {formatTimestamp(trade.timestamp)}
+                </td>
+                <td className="px-4 py-2 font-medium text-text-primary">
+                  {trade.symbol}
+                </td>
+                <td
+                  className={`px-4 py-2 font-semibold ${isBuy ? "text-long" : "text-short"}`}
+                >
+                  {isBuy ? "Buy" : "Sell"}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-text-primary">
-                  {trade.price.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  {trade.price.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-text-primary">
                   {trade.size.toFixed(4)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-text-primary">
-                  {trade.tradeValue.toLocaleString('en-US', { minimumFractionDigits: 2 })} USDC
+                  {trade.tradeValue.toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                  })}{" "}
+                  USDC
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-text-secondary">
                   {trade.fee.toFixed(2)} USDC
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-text-muted">
-                  {trade.isMaker ? 'Maker' : 'Taker'}
+                  {trade.isMaker ? "Maker" : "Taker"}
                 </td>
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
     </div>
-  )
+  );
 }

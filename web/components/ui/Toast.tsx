@@ -1,80 +1,81 @@
-'use client'
+"use client";
 
-import { useEffect } from 'react'
-import { create } from 'zustand'
+import { useEffect } from "react";
+import { create } from "zustand";
 
 // Toast types
-export type ToastType = 'success' | 'error' | 'info' | 'warning'
+export type ToastType = "success" | "error" | "info" | "warning";
 
 export interface Toast {
-  id: string
-  type: ToastType
-  title: string
-  message?: string
-  duration?: number // ms, default 4000
+  id: string;
+  type: ToastType;
+  title: string;
+  message?: string;
+  duration?: number; // ms, default 4000
 }
 
 // Toast store
 interface ToastState {
-  toasts: Toast[]
-  addToast: (toast: Omit<Toast, 'id'>) => void
-  removeToast: (id: string) => void
+  toasts: Toast[];
+  addToast: (toast: Omit<Toast, "id">) => void;
+  removeToast: (id: string) => void;
 }
 
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
   addToast: (toast) => {
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     set((state) => ({
-      toasts: [...state.toasts, { ...toast, id }]
-    }))
+      toasts: [...state.toasts, { ...toast, id }],
+    }));
   },
-  removeToast: (id) => set((state) => ({
-    toasts: state.toasts.filter((t) => t.id !== id)
-  }))
-}))
+  removeToast: (id) =>
+    set((state) => ({
+      toasts: state.toasts.filter((t) => t.id !== id),
+    })),
+}));
 
 // Helper function to show toasts easily
 export const toast = {
   success: (title: string, message?: string) =>
-    useToastStore.getState().addToast({ type: 'success', title, message }),
+    useToastStore.getState().addToast({ type: "success", title, message }),
   error: (title: string, message?: string) =>
-    useToastStore.getState().addToast({ type: 'error', title, message }),
+    useToastStore.getState().addToast({ type: "error", title, message }),
   info: (title: string, message?: string) =>
-    useToastStore.getState().addToast({ type: 'info', title, message }),
+    useToastStore.getState().addToast({ type: "info", title, message }),
   warning: (title: string, message?: string) =>
-    useToastStore.getState().addToast({ type: 'warning', title, message }),
-}
+    useToastStore.getState().addToast({ type: "warning", title, message }),
+};
 
 // Toast item component
 function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
-  const duration = toast.duration ?? 4000
+  const duration = toast.duration ?? 4000;
 
   useEffect(() => {
-    const timer = setTimeout(onClose, duration)
-    return () => clearTimeout(timer)
-  }, [duration, onClose])
+    const timer = setTimeout(onClose, duration);
+    return () => clearTimeout(timer);
+  }, [duration, onClose]);
 
   const icons: Record<ToastType, string> = {
-    success: '✓',
-    error: '✕',
-    warning: '⚠',
-    info: 'ℹ'
-  }
+    success: "✓",
+    error: "✕",
+    warning: "⚠",
+    info: "ℹ",
+  };
 
   const colors: Record<ToastType, string> = {
-    success: 'border-success bg-success/10',
-    error: 'border-error bg-error/10',
-    warning: 'border-warning bg-warning/10',
-    info: 'border-accent bg-accent/10'
-  }
+    success: "border-success bg-success/10",
+    error: "border-error bg-error/10",
+    warning: "border-warning bg-warning/10",
+    info: "border-accent bg-accent/10",
+  };
 
   const iconColors: Record<ToastType, string> = {
-    success: 'text-success',
-    error: 'text-error',
-    warning: 'text-warning',
-    info: 'text-accent'
-  }
+    success: "text-success",
+    error: "text-error",
+    warning: "text-warning",
+    info: "text-accent",
+  };
 
   return (
     <div
@@ -96,6 +97,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
         )}
       </div>
       <button
+        type="button"
         onClick={onClose}
         className="text-text-muted hover:text-text-primary transition-colors"
         aria-label="Close"
@@ -103,24 +105,20 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
         ✕
       </button>
     </div>
-  )
+  );
 }
 
 // Toast container - renders all toasts
 export function ToastContainer() {
-  const { toasts, removeToast } = useToastStore()
+  const { toasts, removeToast } = useToastStore();
 
-  if (toasts.length === 0) return null
+  if (toasts.length === 0) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full">
       {toasts.map((t) => (
-        <ToastItem
-          key={t.id}
-          toast={t}
-          onClose={() => removeToast(t.id)}
-        />
+        <ToastItem key={t.id} toast={t} onClose={() => removeToast(t.id)} />
       ))}
     </div>
-  )
+  );
 }

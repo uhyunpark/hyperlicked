@@ -1,16 +1,16 @@
-'use client'
+"use client";
 
-import type { Side } from '@/lib/types'
+import type { Side } from "@/lib/types";
 
 interface TpSlSectionProps {
-  enabled: boolean
-  tpPrice: string
-  slPrice: string
-  side: Side
-  currentPrice: number
-  onToggle: () => void
-  onTpPriceChange: (value: string) => void
-  onSlPriceChange: (value: string) => void
+  enabled: boolean;
+  tpPrice: string;
+  slPrice: string;
+  side: Side;
+  currentPrice: number;
+  onToggle: () => void;
+  onTpPriceChange: (value: string) => void;
+  onSlPriceChange: (value: string) => void;
 }
 
 export function TpSlSection({
@@ -21,19 +21,20 @@ export function TpSlSection({
   currentPrice,
   onToggle,
   onTpPriceChange,
-  onSlPriceChange
+  onSlPriceChange,
 }: TpSlSectionProps) {
   return (
     <div className="mb-4 rounded border border-border/50 bg-bg-primary/80">
       <button
+        type="button"
         onClick={onToggle}
         className="flex w-full items-center justify-between p-3 text-left"
       >
-        <span className="text-xs font-medium text-text-secondary">
-          TP / SL
-        </span>
-        <span className={`text-xs ${enabled ? 'text-accent' : 'text-text-muted'}`}>
-          {enabled ? '▲ Enabled' : '▼ Disabled'}
+        <span className="text-xs font-medium text-text-secondary">TP / SL</span>
+        <span
+          className={`text-xs ${enabled ? "text-accent" : "text-text-muted"}`}
+        >
+          {enabled ? "▲ Enabled" : "▼ Disabled"}
         </span>
       </button>
 
@@ -41,10 +42,13 @@ export function TpSlSection({
         <div className="space-y-3 border-t border-border p-3">
           {/* Take Profit */}
           <div>
-            <label htmlFor="tp-input" className="mb-1 flex items-center justify-between text-xs">
+            <label
+              htmlFor="tp-input"
+              className="mb-1 flex items-center justify-between text-xs"
+            >
               <span className="text-long">Take Profit</span>
               <span className="text-text-muted">
-                {side === 'buy' ? '> Mark' : '< Mark'}
+                {side === "buy" ? "> Mark" : "< Mark"}
               </span>
             </label>
             <input
@@ -52,9 +56,10 @@ export function TpSlSection({
               type="number"
               value={tpPrice}
               onChange={(e) => onTpPriceChange(e.target.value)}
-              placeholder={side === 'buy'
-                ? (currentPrice * 1.05).toFixed(2)
-                : (currentPrice * 0.95).toFixed(2)
+              placeholder={
+                side === "buy"
+                  ? (currentPrice * 1.05).toFixed(2)
+                  : (currentPrice * 0.95).toFixed(2)
               }
               className="w-full rounded border border-border/50 bg-bg-secondary px-3 py-2 text-sm font-mono text-text-primary focus:border-long focus:outline-none"
             />
@@ -62,10 +67,13 @@ export function TpSlSection({
 
           {/* Stop Loss */}
           <div>
-            <label htmlFor="sl-input" className="mb-1 flex items-center justify-between text-xs">
+            <label
+              htmlFor="sl-input"
+              className="mb-1 flex items-center justify-between text-xs"
+            >
               <span className="text-short">Stop Loss</span>
               <span className="text-text-muted">
-                {side === 'buy' ? '< Mark' : '> Mark'}
+                {side === "buy" ? "< Mark" : "> Mark"}
               </span>
             </label>
             <input
@@ -73,9 +81,10 @@ export function TpSlSection({
               type="number"
               value={slPrice}
               onChange={(e) => onSlPriceChange(e.target.value)}
-              placeholder={side === 'buy'
-                ? (currentPrice * 0.95).toFixed(2)
-                : (currentPrice * 1.05).toFixed(2)
+              placeholder={
+                side === "buy"
+                  ? (currentPrice * 0.95).toFixed(2)
+                  : (currentPrice * 1.05).toFixed(2)
               }
               className="w-full rounded border border-border/50 bg-bg-secondary px-3 py-2 text-sm font-mono text-text-primary focus:border-short focus:outline-none"
             />
@@ -87,5 +96,5 @@ export function TpSlSection({
         </div>
       )}
     </div>
-  )
+  );
 }

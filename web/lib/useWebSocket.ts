@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 /**
  * WebSocket Hook - Real-time data integration for trading UI
@@ -14,4 +14,4 @@
  */
 
 // Re-export the main hook from the websocket module
-export { useWebSocketConnection as useWebSocket } from './websocket'
+export { useWebSocketConnection as useWebSocket } from "./websocket";

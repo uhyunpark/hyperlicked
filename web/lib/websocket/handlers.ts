@@ -1,43 +1,43 @@
-import { useTradingStore } from '../store'
-import { convertPrice, convertSize } from '../api'
-import { toast } from '@/components/ui/Toast'
-import type { OrderbookData } from '../types'
+import { toast } from "@/components/ui/Toast";
+import { convertPrice, convertSize } from "../api";
+import { useTradingStore } from "../store";
+import type { OrderbookData } from "../types";
 import type {
-  WSOrderbookUpdate,
-  WSTradeUpdate,
-  WSUserFill,
-  WSPositionUpdate,
+  WSAssetCtx,
+  WSAutoDeleveraged,
   WSFundingPayment,
   WSLiquidated,
-  WSAutoDeleveraged,
   WSMarkPriceUpdate,
-  WSAssetCtx,
+  WSOrderbookUpdate,
+  WSOrderClosed,
+  WSPositionUpdate,
+  WSSubscribed,
+  WSTradeUpdate,
+  WSTriggerOrderCancelled,
   WSTriggerOrderPlaced,
   WSTriggerOrderTriggered,
-  WSTriggerOrderCancelled,
-  WSOrderClosed,
-  WSSubscribed,
-} from './types'
+  WSUserFill,
+} from "./types";
 
 interface HandlerDependencies {
-  fetchUserData: (address: string) => Promise<void>
-  subscribedAddressRef: React.MutableRefObject<string | null>
+  fetchUserData: (address: string) => Promise<void>;
+  subscribedAddressRef: React.MutableRefObject<string | null>;
 }
 
 export function handleOrderbook(data: WSOrderbookUpdate) {
   const orderbook: OrderbookData = {
     symbol: data.symbol,
-    bids: data.bids.map(b => ({
+    bids: data.bids.map((b) => ({
       price: convertPrice(b.price),
-      size: convertSize(b.size)
+      size: convertSize(b.size),
     })),
-    asks: data.asks.map(a => ({
+    asks: data.asks.map((a) => ({
       price: convertPrice(a.price),
-      size: convertSize(a.size)
+      size: convertSize(a.size),
     })),
-    timestamp: data.timestamp
-  }
-  useTradingStore.getState().updateOrderbook(orderbook)
+    timestamp: data.timestamp,
+  };
+  useTradingStore.getState().updateOrderbook(orderbook);
 }
 
 export function handleTrade(data: WSTradeUpdate) {
@@ -47,26 +47,23 @@ export function handleTrade(data: WSTradeUpdate) {
     price: convertPrice(data.price),
     size: convertSize(data.size),
     side: data.side,
-    timestamp: data.timestamp
-  })
+    timestamp: data.timestamp,
+  });
 }
 
-export function handleUserFill(
-  data: WSUserFill,
-  deps: HandlerDependencies
-) {
+export function handleUserFill(data: WSUserFill, deps: HandlerDependencies) {
   useTradingStore.getState().addUserFill({
     id: data.orderId,
     symbol: data.symbol,
-    side: data.side as 'buy' | 'sell',
+    side: data.side as "buy" | "sell",
     price: convertPrice(data.price),
     size: convertSize(data.size),
     fee: convertPrice(data.fee),
     isMaker: data.isMaker,
     timestamp: data.timestamp,
-  })
+  });
   if (deps.subscribedAddressRef.current) {
-    deps.fetchUserData(deps.subscribedAddressRef.current)
+    deps.fetchUserData(deps.subscribedAddressRef.current);
   }
 }
 
@@ -80,93 +77,110 @@ export function handlePositionUpdate(data: WSPositionUpdate) {
     unrealizedPnl: convertPrice(data.unrealizedPnl),
     margin: convertPrice(data.margin),
     leverage: data.leverage,
-  }
+  };
 
   useTradingStore.setState((state) => {
-    const existingIdx = state.positions.findIndex(p => p.symbol === data.symbol)
+    const existingIdx = state.positions.findIndex(
+      (p) => p.symbol === data.symbol,
+    );
     if (updatedPosition.size === 0) {
-      return { positions: state.positions.filter(p => p.symbol !== data.symbol) }
+      return {
+        positions: state.positions.filter((p) => p.symbol !== data.symbol),
+      };
     } else if (existingIdx >= 0) {
-      const newPositions = [...state.positions]
-      newPositions[existingIdx] = updatedPosition
-      return { positions: newPositions }
+      const newPositions = [...state.positions];
+      newPositions[existingIdx] = updatedPosition;
+      return { positions: newPositions };
     } else {
-      return { positions: [...state.positions, updatedPosition] }
+      return { positions: [...state.positions, updatedPosition] };
     }
-  })
+  });
 }
 
 export function handleBalanceUpdate(deps: HandlerDependencies) {
-  console.log('[ws] Balance update received')
+  console.log("[ws] Balance update received");
   if (deps.subscribedAddressRef.current) {
-    deps.fetchUserData(deps.subscribedAddressRef.current)
+    deps.fetchUserData(deps.subscribedAddressRef.current);
   }
-  useTradingStore.getState().triggerBalanceRefresh()
+  useTradingStore.getState().triggerBalanceRefresh();
 }
 
 export function handleFundingPayment(
   data: WSFundingPayment,
-  deps: HandlerDependencies
+  deps: HandlerDependencies,
 ) {
-  const paymentUsd = convertPrice(data.payment)
-  const sign = paymentUsd >= 0 ? '+' : ''
-  console.log(`[ws] Funding payment: ${sign}$${paymentUsd.toFixed(2)} for ${data.symbol}`)
+  const paymentUsd = convertPrice(data.payment);
+  const sign = paymentUsd >= 0 ? "+" : "";
+  console.log(
+    `[ws] Funding payment: ${sign}$${paymentUsd.toFixed(2)} for ${data.symbol}`,
+  );
 
   if (paymentUsd >= 0) {
-    toast.success('Funding Received', `${sign}$${paymentUsd.toFixed(2)} on ${data.symbol}`)
+    toast.success(
+      "Funding Received",
+      `${sign}$${paymentUsd.toFixed(2)} on ${data.symbol}`,
+    );
   } else {
-    toast.info('Funding Paid', `$${Math.abs(paymentUsd).toFixed(2)} on ${data.symbol}`)
+    toast.info(
+      "Funding Paid",
+      `$${Math.abs(paymentUsd).toFixed(2)} on ${data.symbol}`,
+    );
   }
 
-  useTradingStore.getState().triggerBalanceRefresh()
+  useTradingStore.getState().triggerBalanceRefresh();
   if (deps.subscribedAddressRef.current) {
-    deps.fetchUserData(deps.subscribedAddressRef.current)
+    deps.fetchUserData(deps.subscribedAddressRef.current);
   }
 }
 
 export function handleLiquidated(
   data: WSLiquidated,
-  deps: HandlerDependencies
+  deps: HandlerDependencies,
 ) {
-  const pnlUsd = convertPrice(data.pnl)
-  console.log(`[ws] Liquidated: ${data.symbol} position (${data.wasLong ? 'long' : 'short'})`)
+  const pnlUsd = convertPrice(data.pnl);
+  console.log(
+    `[ws] Liquidated: ${data.symbol} position (${data.wasLong ? "long" : "short"})`,
+  );
 
-  toast.error('Position Liquidated',
-    `${data.symbol} ${data.wasLong ? 'long' : 'short'} liquidated. PnL: $${pnlUsd.toFixed(2)}`)
+  toast.error(
+    "Position Liquidated",
+    `${data.symbol} ${data.wasLong ? "long" : "short"} liquidated. PnL: $${pnlUsd.toFixed(2)}`,
+  );
 
-  useTradingStore.getState().triggerBalanceRefresh()
+  useTradingStore.getState().triggerBalanceRefresh();
   if (deps.subscribedAddressRef.current) {
-    deps.fetchUserData(deps.subscribedAddressRef.current)
+    deps.fetchUserData(deps.subscribedAddressRef.current);
   }
 }
 
-export function handleADL(
-  data: WSAutoDeleveraged,
-  deps: HandlerDependencies
-) {
-  const sizeReduced = convertSize(data.size_reduced)
-  const realizedPnlUsd = convertPrice(data.realized_pnl)
-  console.log(`[ws] ADL: ${data.symbol} position reduced by ${sizeReduced}`)
+export function handleADL(data: WSAutoDeleveraged, deps: HandlerDependencies) {
+  const sizeReduced = convertSize(data.size_reduced);
+  const realizedPnlUsd = convertPrice(data.realized_pnl);
+  console.log(`[ws] ADL: ${data.symbol} position reduced by ${sizeReduced}`);
 
-  toast.warning('Position Auto-Deleveraged',
-    `${data.symbol} reduced by ${sizeReduced.toFixed(4)}. PnL: $${realizedPnlUsd.toFixed(2)}`)
+  toast.warning(
+    "Position Auto-Deleveraged",
+    `${data.symbol} reduced by ${sizeReduced.toFixed(4)}. PnL: $${realizedPnlUsd.toFixed(2)}`,
+  );
 
-  useTradingStore.getState().triggerBalanceRefresh()
+  useTradingStore.getState().triggerBalanceRefresh();
   if (deps.subscribedAddressRef.current) {
-    deps.fetchUserData(deps.subscribedAddressRef.current)
+    deps.fetchUserData(deps.subscribedAddressRef.current);
   }
 }
 
 export function handleMarkPrice(data: WSMarkPriceUpdate) {
-  useTradingStore.getState().updateMarkPrice(data.symbol, convertPrice(data.markPrice))
+  useTradingStore
+    .getState()
+    .updateMarkPrice(data.symbol, convertPrice(data.markPrice));
 }
 
 export function handleAssetCtx(data: WSAssetCtx) {
-  const store = useTradingStore.getState()
-  const markPrice = convertPrice(data.markPrice)
+  const store = useTradingStore.getState();
+  const markPrice = convertPrice(data.markPrice);
 
   // Update markPrices for real-time PnL calculation
-  store.updateMarkPrice(data.symbol, markPrice)
+  store.updateMarkPrice(data.symbol, markPrice);
 
   // Update full asset context
   store.updateAssetCtx({
@@ -180,50 +194,55 @@ export function handleAssetCtx(data: WSAssetCtx) {
     dayVolume: convertSize(data.dayVolume),
     dayNotionalVolume: convertPrice(data.dayNotionalVolume),
     nextFundingTime: data.nextFundingTime,
-  })
+  });
 }
 
 export function handleTriggerOrderPlaced(data: WSTriggerOrderPlaced) {
-  console.log('[ws] Trigger order placed:', data.id, data.triggerType)
+  console.log("[ws] Trigger order placed:", data.id, data.triggerType);
   useTradingStore.getState().addTriggerOrder({
     id: data.id,
     symbol: data.symbol,
-    triggerType: data.triggerType as 'sl' | 'tp',
-    side: data.triggerType === 'sl' ? 'sell' : 'buy',
+    triggerType: data.triggerType as "sl" | "tp",
+    side: data.triggerType === "sl" ? "sell" : "buy",
     triggerPrice: convertPrice(data.triggerPrice),
     size: convertSize(data.size),
-    status: 'pending',
+    status: "pending",
     timestamp: data.timestamp,
-  })
+  });
 }
 
 export function handleTriggerOrderTriggered(
   data: WSTriggerOrderTriggered,
-  deps: HandlerDependencies
+  deps: HandlerDependencies,
 ) {
-  console.log('[ws] Trigger order triggered:', data.id, '-> order', data.orderId)
-  useTradingStore.getState().removeTriggerOrder(data.id)
-  toast.success('Trigger Activated', `${data.symbol} TP/SL triggered`)
+  console.log(
+    "[ws] Trigger order triggered:",
+    data.id,
+    "-> order",
+    data.orderId,
+  );
+  useTradingStore.getState().removeTriggerOrder(data.id);
+  toast.success("Trigger Activated", `${data.symbol} TP/SL triggered`);
   if (deps.subscribedAddressRef.current) {
-    deps.fetchUserData(deps.subscribedAddressRef.current)
+    deps.fetchUserData(deps.subscribedAddressRef.current);
   }
 }
 
 export function handleTriggerOrderCancelled(data: WSTriggerOrderCancelled) {
-  console.log('[ws] Trigger order cancelled:', data.id)
-  useTradingStore.getState().removeTriggerOrder(data.id)
+  console.log("[ws] Trigger order cancelled:", data.id);
+  useTradingStore.getState().removeTriggerOrder(data.id);
 }
 
 export function handleOrderClosed(data: WSOrderClosed) {
-  console.log(`[ws] Order closed: ${data.orderId} - ${data.status}`)
+  console.log(`[ws] Order closed: ${data.orderId} - ${data.status}`);
 }
 
 export function handleSubscribed(
   data: WSSubscribed,
-  deps: HandlerDependencies
+  deps: HandlerDependencies,
 ) {
-  if (data.channel === 'user') {
-    deps.subscribedAddressRef.current = data.address
-    deps.fetchUserData(data.address)
+  if (data.channel === "user") {
+    deps.subscribedAddressRef.current = data.address;
+    deps.fetchUserData(data.address);
   }
 }

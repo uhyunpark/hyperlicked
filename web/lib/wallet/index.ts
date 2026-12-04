@@ -1,23 +1,23 @@
-'use client'
+"use client";
 
-import { useWalletConnection } from './useWalletConnection'
-import { useWalletSigning } from './useWalletSigning'
-import { useAgentKeyHook } from './useAgentKeyHook'
+import { useAgentKeyHook } from "./useAgentKeyHook";
+import { useWalletConnection } from "./useWalletConnection";
+import { useWalletSigning } from "./useWalletSigning";
 
 // Re-export types for convenience
-export * from './types'
+export * from "./types";
 
 /**
  * Main wallet hook that composes connection, signing, and agent key functionality
  */
 export function useWallet() {
-  const connection = useWalletConnection()
-  const signing = useWalletSigning(connection.signer)
+  const connection = useWalletConnection();
+  const signing = useWalletSigning(connection.signer);
   const agentKey = useAgentKeyHook(
     connection.signer,
     connection.isConnected,
-    connection.address
-  )
+    connection.address,
+  );
 
   return {
     // Connection state
@@ -51,5 +51,5 @@ export function useWallet() {
     // Agent key methods
     enableTrading: agentKey.enableTrading,
     disableTrading: agentKey.disableTrading,
-  }
+  };
 }

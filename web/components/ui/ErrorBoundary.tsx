@@ -1,16 +1,16 @@
-'use client'
+"use client";
 
-import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface ErrorBoundaryProps {
-  children: ReactNode
-  fallback?: ReactNode
-  onError?: (error: Error, errorInfo: ErrorInfo) => void
+  children: ReactNode;
+  fallback?: ReactNode;
+  onError?: (error: Error, errorInfo: ErrorInfo) => void;
 }
 
 interface ErrorBoundaryState {
-  hasError: boolean
-  error: Error | null
+  hasError: boolean;
+  error: Error | null;
 }
 
 /**
@@ -24,29 +24,32 @@ interface ErrorBoundaryState {
  *   <MyComponent />
  * </ErrorBoundary>
  */
-export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+export class ErrorBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
   constructor(props: ErrorBoundaryProps) {
-    super(props)
-    this.state = { hasError: false, error: null }
+    super(props);
+    this.state = { hasError: false, error: null };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error }
+    return { hasError: true, error };
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[ErrorBoundary] Caught error:', error, errorInfo)
-    this.props.onError?.(error, errorInfo)
+    console.error("[ErrorBoundary] Caught error:", error, errorInfo);
+    this.props.onError?.(error, errorInfo);
   }
 
   handleRetry = () => {
-    this.setState({ hasError: false, error: null })
-  }
+    this.setState({ hasError: false, error: null });
+  };
 
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) {
-        return this.props.fallback
+        return this.props.fallback;
       }
 
       return (
@@ -56,9 +59,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               Something went wrong
             </h2>
             <p className="mb-4 text-sm text-text-muted">
-              {this.state.error?.message || 'An unexpected error occurred'}
+              {this.state.error?.message || "An unexpected error occurred"}
             </p>
             <button
+              type="button"
               onClick={this.handleRetry}
               className="rounded bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
             >
@@ -66,10 +70,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </button>
           </div>
         </div>
-      )
+      );
     }
 
-    return this.props.children
+    return this.props.children;
   }
 }
 
@@ -87,6 +91,7 @@ export function PageErrorFallback() {
           Something went wrong. Please refresh the page to try again.
         </p>
         <button
+          type="button"
           onClick={() => window.location.reload()}
           className="rounded bg-accent px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90"
         >
@@ -94,7 +99,7 @@ export function PageErrorFallback() {
         </button>
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -104,8 +109,15 @@ export function SectionErrorFallback({ title }: { title: string }) {
   return (
     <div className="flex h-full min-h-[100px] items-center justify-center rounded border border-border bg-bg-secondary p-4">
       <p className="text-sm text-text-muted">
-        Failed to load {title}. <button onClick={() => window.location.reload()} className="text-accent hover:underline">Refresh</button>
+        Failed to load {title}.{" "}
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="text-accent hover:underline"
+        >
+          Refresh
+        </button>
       </p>
     </div>
-  )
+  );
 }

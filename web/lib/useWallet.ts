@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 /**
  * Wallet Hook - Composable wallet integration for EIP-712 signing
@@ -13,21 +13,21 @@
  * @see lib/wallet/useAgentKeyHook.ts
  */
 
-// Re-export the composed hook and types from the wallet module
-export { useWallet } from './wallet'
 export type {
-  OrderToSign,
   CancelToSign,
-  TriggerOrderToSign,
   CancelTriggerOrderToSign,
+  LocalWalletState,
+  OrderToSign,
+  TriggerOrderToSign,
   WalletState,
-  LocalWalletState
-} from './wallet'
+} from "./wallet";
+// Re-export the composed hook and types from the wallet module
 export {
-  EIP712_DOMAIN,
-  EIP712_ORDER_TYPES,
+  EIP712_CANCEL_TRIGGER_ORDER_TYPES,
   EIP712_CANCEL_TYPES,
   EIP712_DELEGATION_TYPES,
+  EIP712_DOMAIN,
+  EIP712_ORDER_TYPES,
   EIP712_TRIGGER_ORDER_TYPES,
-  EIP712_CANCEL_TRIGGER_ORDER_TYPES,
-} from './wallet'
+  useWallet,
+} from "./wallet";
