@@ -20,7 +20,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang libclang-dev
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
-      # Repo invariants (floats, typed errors, file-size ratchet, env docs,
+      # Repo invariants (floats, typed errors, new-file size limit, env docs,
       # EIP-712 Rust<->TS parity, frontend boundaries) are a plain test file.
       - run: cargo test --test repo_invariants
       - run: cargo clippy --all-targets

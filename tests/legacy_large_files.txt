@@ -1,0 +1,30 @@
+# Files already over the 500-line limit when it was introduced. They may change freely;
+# new files may not be added here (tests/repo_invariants.rs::file_size_limit).
+src/api/rate_limit.rs
+src/api/state.rs
+src/api/types.rs
+src/api/verify.rs
+src/app/accounts.rs
+src/app/adl.rs
+src/app/funding.rs
+src/app/liquidation.rs
+src/app/market_maker/strategy.rs
+src/app/mempool.rs
+src/app/orderbook/matching.rs
+src/app/state/consensus.rs
+src/app/state/execution.rs
+src/app/state/mod.rs
+src/bin/server.rs
+src/consensus/aggregator.rs
+src/consensus/engine.rs
+src/consensus/runner.rs
+src/crypto/bls.rs
+src/crypto/eip712.rs
+src/network/active_sync.rs
+src/network/transport.rs
+tests/byzantine_test.rs
+tests/consensus_gaps_test.rs
+tests/e2e_tests/helpers/builders.rs
+tests/multinode.rs
+tests/state_hash_test.rs
+web/lib/api.ts

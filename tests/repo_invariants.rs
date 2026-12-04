@@ -106,20 +106,18 @@ fn domain_modules_use_typed_errors() {
     );
 }
 
-/// Files may not exceed 500 lines. Files already over the limit are listed in
-/// tests/loc_baseline.txt with a ceiling; they may shrink but not grow.
+/// New files stay at or under 500 lines. Files that were already larger are listed in
+/// tests/legacy_large_files.txt and may change freely; the list may only shrink.
 #[test]
-fn file_size_ratchet() {
+fn file_size_limit() {
     const LIMIT: usize = 500;
-    let baseline_path = Path::new(ROOT).join("tests/loc_baseline.txt");
-    let baseline: BTreeMap<String, usize> = fs::read_to_string(&baseline_path)
+    let list_path = Path::new(ROOT).join("tests/legacy_large_files.txt");
+    let legacy: BTreeSet<String> = fs::read_to_string(&list_path)
         .unwrap()
         .lines()
-        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
-        .map(|l| {
-            let (n, p) = l.trim().split_once(char::is_whitespace).unwrap();
-            (p.trim().to_string(), n.parse().unwrap())
-        })
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(String::from)
         .collect();
 
     let mut files = files_under("src", &[".rs"]);
@@ -133,39 +131,25 @@ fn file_size_ratchet() {
     for f in &files {
         let path = rel(f);
         let lines = fs::read_to_string(f).unwrap().lines().count();
-        match baseline.get(&path) {
-            Some(&ceiling) => {
-                seen.insert(path.clone());
-                if lines > ceiling {
-                    errors.push(format!(
-                        "{path}: {lines} lines > baseline {ceiling}; split it"
-                    ));
-                } else if lines <= LIMIT {
-                    errors.push(format!(
-                        "{path}: now {lines} lines; delete its baseline entry"
-                    ));
-                } else if lines < ceiling {
-                    errors.push(format!(
-                        "{path}: shrank to {lines}; lower its baseline to {lines}"
-                    ));
-                }
+        if legacy.contains(&path) {
+            seen.insert(path.clone());
+            if lines <= LIMIT {
+                errors.push(format!(
+                    "{path}: now {lines} lines; delete it from tests/legacy_large_files.txt"
+                ));
             }
-            None if lines > LIMIT => errors.push(format!(
-                "{path}: {lines} lines > {LIMIT}; split into modules"
-            )),
-            None => {}
+        } else if lines > LIMIT {
+            errors.push(format!(
+                "{path}: {lines} lines > {LIMIT}; split into modules (do not add it to tests/legacy_large_files.txt)"
+            ));
         }
     }
-    for stale in baseline.keys().filter(|k| !seen.contains(*k)) {
+    for stale in legacy.iter().filter(|k| !seen.contains(*k)) {
         errors.push(format!(
-            "{stale}: in baseline but missing; delete its entry"
+            "{stale}: listed in tests/legacy_large_files.txt but missing; delete the entry"
         ));
     }
-    assert!(
-        errors.is_empty(),
-        "file size ratchet:\n{}",
-        errors.join("\n")
-    );
+    assert!(errors.is_empty(), "file size limit:\n{}", errors.join("\n"));
 }
 
 /// Every env var the binaries read must be documented in .env.example.

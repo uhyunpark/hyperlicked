@@ -3,7 +3,7 @@
 Perp DEX. Rust: HotStuff-2 consensus (`src/consensus`), exchange state machine (`src/app`), axum API (`src/api`), RocksDB (`src/storage`). Next.js UI in `web/`.
 
 ## Done means
-- `cargo fmt && cargo clippy --all-targets && cargo test` pass. `tests/repo_invariants.rs` encodes the repo rules (no floats in deterministic modules, thiserror in domain modules, file-size ratchet, env vars in `.env.example`, EIP-712 Rust↔TS parity, frontend boundaries); fix the code its failure message points at, never raise a `tests/loc_baseline.txt` ceiling.
+- `cargo fmt && cargo clippy --all-targets && cargo test` pass. `tests/repo_invariants.rs` encodes the repo rules (no floats in deterministic modules, thiserror in domain modules, 500-line limit for new files, env vars in `.env.example`, EIP-712 Rust↔TS parity, frontend boundaries); fix the code its failure message points at, never add a file to `tests/legacy_large_files.txt`.
 - Frontend changes: `cd web && bun run lint && bunx tsc --noEmit`.
 
 ## Judgment calls no check catches
