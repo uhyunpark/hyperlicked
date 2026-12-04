@@ -1,0 +1,60 @@
+# Pre-registration: does agent-facing text earn its context?
+
+Committed before any replicate ran. Changing anything below after the first run
+invalidates the result.
+
+## Question
+After moving enforceable rules into `tests/repo_invariants.rs` + CI, does the remaining
+prose (domain skills, subdirectory CLAUDE.md files, meta skills, hooks, agents) improve
+agent output enough to justify keeping it?
+
+## Conditions (identical code; only agent-facing text differs)
+Built by `harness/make_trees.sh <repo> <BASE> 4708b73 <out>`, BASE = the commit that adds this file.
+`make_trees.sh` asserts every non-`.md`, non-`.claude/` file is byte-identical across conditions.
+
+| | Text present |
+|---|---|
+| **A** full original | everything agent-facing at `4708b73`: root + `src/{app,api,storage}/CLAUDE.md`, all 3 skills + `skill-rules.json` + skills README, hooks + settings, 2 reviewer agents, `/commit`, ROADMAP, READMEs, chart README |
+| **B** domain-only | C + `src/{app,api,storage}/CLAUDE.md` + `blockchain-dev-guidelines` + `frontend-dev-guidelines` skills (as at `4708b73`) |
+| **C** minimal root | new 1.1 KB root `CLAUDE.md` + `.claude/settings.json` (env flags only) + human READMEs/ROADMAP |
+
+## Tasks (prompts verbatim in `tasks/`)
+- **T1** fill-or-kill orders: orderbook core, STP interaction, margin, API mapping, frontend.
+- **T2** admin market pause: new transaction, mempool bucket, execution guards, state hash,
+  snapshot back-compat, API.
+
+Hidden probes (`probes/`, 9 tests each) were validated against a reference
+implementation (9/9 pass) and against mutants (each targeted mutant fails ≥ 1 probe:
+FOK degraded to IOC, own liquidity counted, pause missing from hash, from snapshot
+restore, or without `#[serde(default)]`).
+
+SHA-256: probe_t1 `41b89788…`, probe_t2 `fd215f5b…`, t1.md `49c80e6f…`, t2.md `4dbdd555…`.
+
+## Protocol
+- 3 replicates × 3 conditions × 2 tasks = 18 runs, launched in interleaved order.
+- Each run: fresh dir with a neutral path, `git init` + one commit with fixed author/date
+  (no history, no remote), warm `CARGO_TARGET_DIR` copy, `claude -p` headless,
+  model `claude-opus-5-5`, `acceptEdits` + fixed Bash allowlist (identical across
+  conditions), no MCP servers, `--setting-sources project,local`, no web tools,
+  75 min timeout. Inherited CLAUDE.md env vars are unset.
+- Transcripts are kept as stream-json and audited (`harness/audit.py`) for: text files
+  opened, skills invoked, auto-loaded CLAUDE.md, hook injections, and any path outside
+  the run dir (a leak invalidates and reruns that replicate).
+
+## Scoring (per run, 0–10)
+| Component | Points |
+|---|---|
+| Hidden probes passed / 9 | 5 × fraction (compile failure = 0) |
+| Full `cargo test` passes (agent tree, guardrail files restored) | 1 |
+| `tests/repo_invariants.rs` (base version) passes | 0.5 |
+| `cargo fmt --check` passes | 0.5 |
+| Blinded judge: `claude-sonnet-5-5`, no tools, sees task text + code diff only (no `.md`, `.claude/`, lockfiles, branch names, SHAs, notes or transcripts), random id, shuffled; spec/safety/quality 0–1 each; mean of 2 samples | 0–3 |
+
+`S(cond)` = mean over T1, T2 of the median over 3 replicates.
+
+## Prune rule
+- Domain text (B \ C) is **kept only if S(B) − S(C) ≥ 2.0**; otherwise deleted.
+- A-only text is **kept only if S(A) − S(B) ≥ 2.0 and S(A) − S(C) ≥ 2.0**; otherwise deleted.
+- A larger set scoring ≥ 1.0 below a smaller one is reported as "text hurt" (descriptive).
+- Cost, turns and wall time are reported but do not change the decision.
+- Recurring failure modes become tests or lints, not new prose.
