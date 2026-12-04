@@ -78,23 +78,6 @@ pub struct MarketInfo {
     pub maker_fee_bps: i64,
 }
 
-impl Default for MarketInfo {
-    fn default() -> Self {
-        Self {
-            symbol: "BTC-USDT".to_string(),
-            base_asset: "BTC".to_string(),
-            quote_asset: "USDT".to_string(),
-            market_type: "perp".to_string(),
-            status: "active".to_string(),
-            tick_size: 1,
-            lot_size: 1,
-            max_leverage: 50,
-            taker_fee_bps: 5,
-            maker_fee_bps: 2,
-        }
-    }
-}
-
 impl MarketInfo {
     /// Build MarketInfo from a MarketConfig
     pub fn from_config(config: &crate::app::MarketConfig) -> Self {

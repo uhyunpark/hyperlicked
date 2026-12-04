@@ -1,7 +1,7 @@
 # Files over the 500-line limit, with their ceiling. Shrink-only (tests/repo_invariants.rs).
 509 src/api/rate_limit.rs
 617 src/api/state.rs
-570 src/api/types.rs
+553 src/api/types.rs
 525 src/api/verify.rs
 707 src/app/accounts.rs
 571 src/app/adl.rs
