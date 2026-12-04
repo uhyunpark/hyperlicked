@@ -40,30 +40,11 @@ cargo test
 
 ## Environment Variables
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `MODE` | dev | Runtime mode (dev/testnet/mainnet) |
-| `NODE_ROLE` | validator | Node role (validator/rpc) |
-| `PORT` | 8080 | API server port |
-| `BLOCK_TIME_MS` | 100 | Block interval (0 = max speed) |
-| `CONSENSUS_LOOP_DELAY_MS` | 10 | Delay between consensus rounds |
-| `LOG_BLOCKS` | false | Log empty heartbeat blocks |
-| `RUST_LOG` | info | Log level (error/warn/info/debug/trace) |
-| `DEV_FAUCET_AMOUNT` | 10000000 | Auto-fund new accounts (dev mode, cents) |
-| `DATA_DIR` | None | RocksDB persistence path |
-| `SNAPSHOT_INTERVAL` | 1000 | Snapshot every N blocks (0 = disabled) |
-| `SKIP_SIG_VERIFY` | false | Skip signature verification (dev only!) |
-| `ORACLE_ENABLED` | false | Enable oracle system (dev mode) |
-| `MM_ENABLED` | false | Enable market maker (dev mode) |
-| `MM_INTERVAL_MS` | 100 | Market maker tick interval |
-| `MM_INTENSITY` | medium | MM intensity: low/medium/high |
-| `MM_SEED` | 12345 | RNG seed for deterministic MM addresses |
-| `PEERS` | (empty) | Comma-separated peer URLs for sync |
-| `SYNC_POLL_INTERVAL_MS` | 1000 | Sync poll interval for RPC nodes |
+See [`.env.example`](.env.example). It lists every variable the binaries read (a test fails if one is missing), with defaults.
 
 ## Documentation
 
-- **CLAUDE.md** - Development guidelines, architecture, AI instructions
+- **CLAUDE.md** - Agent instructions (only what CI can't check)
 - **docs/blockchain/ROADMAP.md** - Current status and next steps
 
 ## Tech Stack
@@ -71,7 +52,7 @@ cargo test
 | Layer | Technology |
 |-------|------------|
 | Consensus | Rust (HotStuff-2, 2-chain commit, BLS signatures) |
-| Matching Engine | Heap-based orderbook O(log N) |
+| Matching Engine | BTreeMap orderbook, price-time priority |
 | API | axum (REST + WebSocket) |
 | Frontend | Next.js 15 + Tailwind + Zustand |
 | Signing | EIP-712 (customers), BLS12-381 (validators) |

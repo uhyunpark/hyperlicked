@@ -1,69 +1,12 @@
 # Hyperlicked
 
-A standalone perpdex with HotStuff-2 BFT consensus, BTreeMap orderbook matching, and a Next.js trading frontend. Inspired by hyperliquid.
+Perp DEX. Rust: HotStuff-2 consensus (`src/consensus`), exchange state machine (`src/app`), axum API (`src/api`), RocksDB (`src/storage`). Next.js UI in `web/`.
 
-## Tech Stack
+## Done means
+- `cargo fmt && cargo clippy --all-targets && cargo test` pass. `tests/repo_invariants.rs` encodes the repo rules (no floats in deterministic modules, thiserror in domain modules, file-size ratchet, env vars in `.env.example`, EIP-712 Rust↔TS parity, frontend boundaries); fix the code its failure message points at, never raise a `tests/loc_baseline.txt` ceiling.
+- Frontend changes: `cd web && bun run lint && bunx tsc --noEmit`.
 
-| Layer | Technology |
-|-------|------------|
-| Consensus | Rust, HotStuff-2 (2-chain commit, BLS12-381) |
-| Matching | BTreeMap orderbook, price-time priority |
-| API | axum 0.7 (REST + WebSocket) |
-| Frontend | Next.js 15 + Tailwind + Zustand |
-| Signing | EIP-712 (traders), BLS12-381 (validators) |
-| Storage | RocksDB (blocks, consensus, snapshots) |
-
-## Core Principles
-
-1. **Integer math only** — Price: i64 cents (1 USD = 100). Size: i64 satoshis (1 unit = 1e8). i128 intermediates for overflow safety.
-2. **500 LOC max per file** — Split into modules when approaching limit.
-3. **Hyperliquid parity** — 3-bucket mempool, sub-second blocks, gasless trading via agent keys.
-
-## Project Layout
-
-```
-src/
-├── consensus/    # HotStuff-2 engine, pacemaker, safety, aggregator
-├── app/          # Exchange logic: orderbook, accounts, staking, oracle, funding, liquidation
-├── crypto/       # BLS, EIP-712, ECDSA, agent keys
-├── api/          # axum REST + WebSocket routes
-├── network/      # TCP transport, gossip, sync
-├── storage/      # RocksDB persistence, snapshots, recovery
-├── types/        # Block, Vote, Certificate, config types
-├── visor/        # Process supervisor: binary upgrades, health checks (hl-visor)
-└── bin/          # hl-server, hl-node, hl-visor, multinode
-web/              # Next.js trading frontend
-tests/            # Integration + E2E tests
-docs/             # Architecture decisions, roadmap
-```
-
-## Commands
-
-```bash
-cargo run --bin hl-server              # API server + consensus (port 8080)
-cargo test                             # All tests
-cargo test --test e2e                  # E2E integration tests
-cd web && bun run dev                  # Frontend dev server
-cd web && bun run lint                 # Lint frontend (biome)
-cargo clippy --all-targets             # Lint Rust
-```
-
-## Golden Rules
-
-**Must do:** Read before modifying. Integer math for prices/sizes. Tests for new features. `thiserror` for domain errors.
-
-**Never do:** Floats in deterministic state. Commit secrets. Skip sig verification in production. Break interfaces without migration.
-
-## Discovery Guide
-
-| Need to know about... | Look here |
-|---|---|
-| Rust patterns, consensus, orderbook | `blockchain-dev-guidelines` skill (auto-activates on `src/**/*.rs`) |
-| Frontend patterns, components, state | `frontend-dev-guidelines` skill (auto-activates on `web/**/*.tsx`) |
-| API endpoints, WebSocket channels | `src/api/CLAUDE.md` (auto-loaded) |
-| Storage schema, snapshots, recovery | `src/storage/CLAUDE.md` (auto-loaded) |
-| Exchange logic, MarketConfig | `src/app/CLAUDE.md` (auto-loaded) |
-| Environment variables | Read `src/config.rs` directly |
-| Roadmap and priorities | `docs/blockchain/ROADMAP.md` |
-| EIP-712 integration pattern | `blockchain-dev-guidelines` skill → `references/CRYPTO.md` (backend), `frontend-dev-guidelines` skill → `references/WALLET.md` (frontend) |
-| Code review | `backend-architecture-reviewer` and `frontend-architecture-reviewer` agents run automatically |
+## Judgment calls no check catches
+- Block execution must be identical on every validator: integer units only (price i64 cents, size i64 1e-8 units), i128 for products, nothing from wall clock, RNG or HashMap iteration order may reach state.
+- State that affects execution belongs in the state hash and in `AppSnapshot`; new snapshot fields need `#[serde(default)]` so old snapshots still load.
+- Signed message layouts are a wire protocol shared by `src/crypto` and `web/lib/wallet/types.ts`; change both together.

@@ -5,7 +5,7 @@
 ### Completed
 
 - **Consensus** - HotStuff-2 with 2-chain commit, pacemaker, safety rules
-- **Orderbook** - Heap-based O(log N) matching with price-time priority
+- **Orderbook** - BTreeMap O(log N) matching with price-time priority
 - **Mempool** - 3-bucket ordering (Hyperlicked-style)
 - **Accounts** - Position tracking, margin calculation
 - **API** - REST endpoints + WebSocket streaming
@@ -288,9 +288,8 @@ Smart contract support:
 
 ### Key Optimizations Needed
 
-1. **Cached AppHash** - Incremental hashing, only rehash modified symbols
-2. **Parallel matching** - Process different symbols concurrently
-3. **Object pooling** - Reduce GC pressure on hot path
+Incremental app hashing (`incremental_hash` feature) and per-symbol parallel matching
+(`parallel_matching` feature) exist behind Cargo features; making them default is the next step.
 
 ## Non-Goals
 

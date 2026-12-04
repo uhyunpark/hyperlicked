@@ -5,7 +5,6 @@ data
 tmp
 
 # Claude Code local files
-.claude/hooks/node_modules/
 .claude/settings.local.json
 
 # Environment
