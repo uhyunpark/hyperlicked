@@ -211,11 +211,39 @@ impl OracleFetcher {
         }
     }
 
-    /// Parse price string to cents (i64)
+    /// Parse a decimal price string to cents (i64) with exact integer math.
+    ///
+    /// Rounds half away from zero on the third fractional digit
+    /// ("123.455" -> 12346). Rejects exponents, empty parts and overflow.
     fn parse_price(price_str: &str) -> Option<Price> {
-        let price_f64: f64 = price_str.parse().ok()?;
-        // Convert to cents: $50000.50 -> 5000050
-        Some((price_f64 * 100.0).round() as Price)
+        let s = price_str.trim();
+        let (negative, digits) = match s.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, s.strip_prefix('+').unwrap_or(s)),
+        };
+        let (int_part, frac_part) = digits.split_once('.').unwrap_or((digits, ""));
+        if int_part.is_empty() && frac_part.is_empty() {
+            return None;
+        }
+        if !int_part
+            .bytes()
+            .chain(frac_part.bytes())
+            .all(|b| b.is_ascii_digit())
+        {
+            return None;
+        }
+        let mut cents: i64 = 0;
+        for b in int_part.bytes() {
+            cents = cents.checked_mul(10)?.checked_add(i64::from(b - b'0'))?;
+        }
+        let mut frac = frac_part.bytes().map(|b| i64::from(b - b'0'));
+        let tenths = frac.next().unwrap_or(0);
+        let hundredths = frac.next().unwrap_or(0);
+        let round_up = frac.next().unwrap_or(0) >= 5;
+        cents = cents
+            .checked_mul(100)?
+            .checked_add(tenths * 10 + hundredths + i64::from(round_up))?;
+        Some(if negative { -cents } else { cents })
     }
 
     /// Aggregate prices into a single oracle price
@@ -291,6 +319,15 @@ mod tests {
         assert_eq!(OracleFetcher::parse_price("50000.00"), Some(5_000_000));
         assert_eq!(OracleFetcher::parse_price("50000.50"), Some(5_000_050));
         assert_eq!(OracleFetcher::parse_price("123.456"), Some(12346)); // Rounds
+                                                                        // Exact decimal rounding (f64 would give 100 here: 1.005 * 100 = 100.4999..)
+        assert_eq!(OracleFetcher::parse_price("1.005"), Some(101));
+        assert_eq!(OracleFetcher::parse_price("97000"), Some(9_700_000));
+        assert_eq!(OracleFetcher::parse_price(".5"), Some(50));
+        assert_eq!(OracleFetcher::parse_price("-1.25"), Some(-125));
+        assert_eq!(OracleFetcher::parse_price("1e5"), None);
+        assert_eq!(OracleFetcher::parse_price(""), None);
+        assert_eq!(OracleFetcher::parse_price("."), None);
+        assert_eq!(OracleFetcher::parse_price("99999999999999999999"), None);
     }
 
     #[test]

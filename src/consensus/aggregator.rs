@@ -15,7 +15,7 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::crypto::bls::{aggregate_signatures, BlsSignature};
 use crate::types::{Certificate, Hash, NodeId, View, Vote};
@@ -63,7 +63,7 @@ impl VoteRateLimiter {
 
         // Remove votes older than 1 second
         while let Some(&front) = window.front() {
-            if now.duration_since(front).as_secs_f64() > 1.0 {
+            if now.duration_since(front) > Duration::from_secs(1) {
                 window.pop_front();
             } else {
                 break;
@@ -90,7 +90,7 @@ impl VoteRateLimiter {
         self.windows.retain(|_, window| {
             // Remove votes older than 1 second
             while let Some(&front) = window.front() {
-                if now.duration_since(front).as_secs_f64() > 1.0 {
+                if now.duration_since(front) > Duration::from_secs(1) {
                     window.pop_front();
                 } else {
                     break;
