@@ -83,15 +83,17 @@ fn test_multi_symbol_execution() {
         reduce_only: false,
     }).unwrap();
 
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "alice".into(),
-        symbol: "ETH-USDT".into(),
-        side: Side::Bid,
-        price: 3_000_00,  // $3,000 in cents
-        size: 100_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "alice".into(),
+            symbol: "ETH-USDT".into(),
+            side: Side::Bid,
+            price: 300_000, // $3,000 in cents
+            size: 100_000_000,
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // Execute block
     let block = create_test_block(1, &[]);
@@ -130,15 +132,17 @@ fn test_cross_symbol_same_trader() {
         reduce_only: false,
     }).unwrap();
 
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "alice".into(),
-        symbol: "ETH-USDT".into(),
-        side: Side::Bid,
-        price: 3_000_00,
-        size: 100_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "alice".into(),
+            symbol: "ETH-USDT".into(),
+            side: Side::Bid,
+            price: 300_000,
+            size: 100_000_000,
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // Execute block 1 - orders rest
     let block1 = create_test_block(1, &[]);
@@ -155,15 +159,17 @@ fn test_cross_symbol_same_trader() {
         reduce_only: false,
     }).unwrap();
 
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "bob".into(),
-        symbol: "ETH-USDT".into(),
-        side: Side::Ask,
-        price: 3_000_00,
-        size: 50_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "bob".into(),
+            symbol: "ETH-USDT".into(),
+            side: Side::Ask,
+            price: 300_000,
+            size: 50_000_000,
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // Execute block 2 - fills happen
     let block2 = create_test_block(2, &[]);

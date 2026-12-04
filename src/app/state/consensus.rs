@@ -7,11 +7,7 @@ use std::collections::HashMap;
 use sha2::{Digest, Sha256};
 
 use crate::app::{
-    accounts::AccountManager,
-    candles::CandleManager,
-    mempool::Mempool,
-    orderbook::OrderBook,
-    staking::StakingState,
+    accounts::AccountManager, candles::CandleManager, mempool::Mempool, orderbook::OrderBook,
     MarketConfig, Symbol,
 };
 use crate::consensus::AppHook;
@@ -104,12 +100,12 @@ impl AppState {
             // Hash pending_nonces (already sorted since BTreeSet)
             // Only include if non-empty to maintain backward compat with old state
             if !account.pending_nonces.is_empty() {
-                hasher.update(&[1u8]); // Flag: has pending nonces
+                hasher.update([1u8]); // Flag: has pending nonces
                 for pending_nonce in &account.pending_nonces {
                     hasher.update(pending_nonce.to_le_bytes());
                 }
             } else {
-                hasher.update(&[0u8]); // Flag: no pending nonces
+                hasher.update([0u8]); // Flag: no pending nonces
             }
 
             // Hash positions for this account (sorted by symbol)
@@ -199,7 +195,7 @@ impl AppState {
                 ValidatorStatus::Jailed => 2,
                 ValidatorStatus::Tombstoned => 3,
             };
-            hasher.update(&[status_byte]);
+            hasher.update([status_byte]);
             hasher.update(validator.jail_until.to_le_bytes());
         }
 
@@ -227,18 +223,18 @@ impl AppState {
                 crate::app::Side::Bid => 0,
                 crate::app::Side::Ask => 1,
             };
-            hasher.update(&[side_byte]);
+            hasher.update([side_byte]);
             hasher.update(order.size.to_le_bytes());
             let trigger_type_byte: u8 = match order.trigger_type {
                 TriggerType::StopLoss => 0,
                 TriggerType::TakeProfit => 1,
             };
-            hasher.update(&[trigger_type_byte]);
+            hasher.update([trigger_type_byte]);
             let condition_byte: u8 = match order.condition {
                 TriggerCondition::PriceAbove => 0,
                 TriggerCondition::PriceBelow => 1,
             };
-            hasher.update(&[condition_byte]);
+            hasher.update([condition_byte]);
             hasher.update(order.trigger_price.to_le_bytes());
             hasher.update(order.limit_price.unwrap_or(0).to_le_bytes());
             let status_byte: u8 = match order.status {
@@ -247,13 +243,13 @@ impl AppState {
                 TriggerOrderStatus::Cancelled => 2,
                 TriggerOrderStatus::Failed => 3,
             };
-            hasher.update(&[status_byte]);
+            hasher.update([status_byte]);
             hasher.update(order.timestamp.to_le_bytes());
         }
 
         // === Oracle prices (sorted by symbol) ===
         if self.oracle.enabled {
-            hasher.update(&[1u8]); // Oracle enabled flag
+            hasher.update([1u8]); // Oracle enabled flag
             let mut oracle_prices: Vec<_> = self.oracle.prices.iter().collect();
             oracle_prices.sort_by_key(|(k, _)| *k);
             for (symbol, oracle_price) in oracle_prices {
@@ -264,7 +260,7 @@ impl AppState {
                 hasher.update(oracle_price.confidence_bps.to_le_bytes());
             }
         } else {
-            hasher.update(&[0u8]); // Oracle disabled flag
+            hasher.update([0u8]); // Oracle disabled flag
         }
 
         hasher.finalize().into()
@@ -310,7 +306,6 @@ impl AppState {
     pub fn from_snapshot(snapshot: crate::storage::AppSnapshot) -> Self {
         use std::collections::VecDeque;
 
-        use crate::app::oracle::OracleState;
         use crate::app::trigger::{Cloid, TriggerOrderId};
 
         // Extract fields from snapshot (consuming it)
@@ -322,11 +317,11 @@ impl AppState {
         let last_funding_times = snapshot.last_funding_times_map();
 
         // Restore staking state if present
-        let mut staking = snapshot.staking.unwrap_or_else(StakingState::new);
+        let mut staking = snapshot.staking.unwrap_or_default();
         staking.rebuild_index(); // Rebuild transient indexes
 
         // Restore oracle state if present
-        let oracle = snapshot.oracle.unwrap_or_else(OracleState::new);
+        let oracle = snapshot.oracle.unwrap_or_default();
 
         // Restore trigger orders with indexes
         let mut trigger_orders = HashMap::new();

@@ -137,9 +137,7 @@ pub fn sample_premium_with_oracle(
     let best_bid = book.best_bid();
     let best_ask = book.best_ask();
 
-    let oracle_premium = if best_bid.is_some() && best_ask.is_some() {
-        let bid = best_bid.unwrap();
-        let ask = best_ask.unwrap();
+    let oracle_premium = if let (Some(bid), Some(ask)) = (best_bid, best_ask) {
         let mid_price = (bid + ask) / 2;
         // Use i128 to prevent overflow
         let price_diff = mid_price as i128 - oracle_price as i128;
@@ -389,16 +387,16 @@ mod tests {
         );
 
         // Payment per side = 1 BTC * $50k * 1% = $500
-        assert_eq!(result.longs_paid, 500_00); // $500 in cents
-        assert_eq!(result.shorts_received, 500_00);
+        assert_eq!(result.longs_paid, 50_000); // $500 in cents
+        assert_eq!(result.shorts_received, 50_000);
 
         // Long should have paid $500
         let long = accounts.get("long_trader").unwrap();
-        assert_eq!(long.balance, 1_000_000 - 500_00); // $10k - $500
+        assert_eq!(long.balance, 1_000_000 - 50_000); // $10k - $500
 
         // Short should have received $500
         let short = accounts.get("short_trader").unwrap();
-        assert_eq!(short.balance, 1_000_000 + 500_00); // $10k + $500
+        assert_eq!(short.balance, 1_000_000 + 50_000); // $10k + $500
     }
 
     #[test]

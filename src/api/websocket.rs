@@ -276,12 +276,10 @@ pub async fn handle_socket(socket: WebSocket, api_state: ApiState) {
                                         let _ = msg_tx_clone.send(error.to_string());
                                     }
                                 }
-                            } else if req.op == "unsubscribe" {
-                                if req.address.is_some() {
-                                    info!("User unsubscribing from personal events");
-                                    user_address = None;
-                                    user_rx = None;
-                                }
+                            } else if req.op == "unsubscribe" && req.address.is_some() {
+                                info!("User unsubscribing from personal events");
+                                user_address = None;
+                                user_rx = None;
                             }
                         }
                     }

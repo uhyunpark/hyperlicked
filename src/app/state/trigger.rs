@@ -41,6 +41,7 @@ impl AppState {
     }
 
     /// Place a new trigger order (Stop Loss or Take Profit)
+    #[allow(clippy::too_many_arguments, reason = "mirrors PlaceTriggerOrder tx")]
     pub(crate) fn execute_place_trigger_order(
         &mut self,
         trader: Address,

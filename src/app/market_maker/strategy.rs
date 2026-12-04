@@ -73,7 +73,7 @@ impl Strategy for TightQuoter {
         self.tick_count += 1;
 
         // Reposition every 3-5 ticks
-        if self.tick_count % rng.gen_range(3..=5) != 0 {
+        if !self.tick_count.is_multiple_of(rng.gen_range(3..=5)) {
             return MarketMakerAction::None;
         }
 
@@ -135,7 +135,7 @@ impl Strategy for WideQuoter {
         self.tick_count += 1;
 
         // Reposition less frequently (every 10-15 ticks)
-        if self.tick_count % rng.gen_range(10..=15) != 0 {
+        if !self.tick_count.is_multiple_of(rng.gen_range(10..=15)) {
             return MarketMakerAction::None;
         }
 
@@ -196,7 +196,7 @@ impl Strategy for TrendFollower {
         self.tick_count += 1;
 
         // Act every 2-4 ticks
-        if self.tick_count % rng.gen_range(2..=4) != 0 {
+        if !self.tick_count.is_multiple_of(rng.gen_range(2..=4)) {
             return MarketMakerAction::None;
         }
 
@@ -243,9 +243,9 @@ impl Strategy for TrendFollower {
             }
         };
 
-        let order_type = if side == Side::Bid && price >= snapshot.best_ask.unwrap_or(i64::MAX) {
-            OrderType::Ioc
-        } else if side == Side::Ask && price <= snapshot.best_bid.unwrap_or(0) {
+        let crosses_ask = side == Side::Bid && price >= snapshot.best_ask.unwrap_or(i64::MAX);
+        let crosses_bid = side == Side::Ask && price <= snapshot.best_bid.unwrap_or(0);
+        let order_type = if crosses_ask || crosses_bid {
             OrderType::Ioc
         } else {
             OrderType::Gtc
@@ -294,7 +294,7 @@ impl Strategy for MeanReverter {
         self.tick_count += 1;
 
         // Act every 5-8 ticks
-        if self.tick_count % rng.gen_range(5..=8) != 0 {
+        if !self.tick_count.is_multiple_of(rng.gen_range(5..=8)) {
             return MarketMakerAction::None;
         }
 
@@ -444,7 +444,7 @@ impl Strategy for AggressiveTaker {
         self.tick_count += 1;
 
         // Act every 2-3 ticks to create steady trade flow
-        if self.tick_count % rng.gen_range(2..=3) != 0 {
+        if !self.tick_count.is_multiple_of(rng.gen_range(2..=3)) {
             return MarketMakerAction::None;
         }
 

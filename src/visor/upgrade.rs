@@ -366,7 +366,6 @@ impl std::fmt::Display for UpgradeStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
 
     #[test]
     fn test_current_platform() {

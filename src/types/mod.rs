@@ -116,8 +116,6 @@ mod tests {
 
     #[test]
     fn test_vote_bls_signing() {
-        use crate::crypto::bls::BlsSecretKey;
-
         // Get BLS key from single_node config
         let cfg = ConsensusConfig::single_node();
         let bls_sk = cfg.bls_secret_key().expect("BLS should be enabled");

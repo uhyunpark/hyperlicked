@@ -236,7 +236,8 @@ pub struct SnapshotResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Message {
     // Consensus messages
-    Propose(Propose),
+    // Boxed: Propose carries a full block and is far larger than the other variants
+    Propose(Box<Propose>),
     Vote(super::Vote),
     Prepare(Prepare),
     ViewChange(ViewChange),

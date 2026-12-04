@@ -330,7 +330,7 @@ impl OrderBook {
 
         self.bids
             .entry(Reverse(price))
-            .or_insert_with(VecDeque::new)
+            .or_default()
             .push_back(order);
 
         self.order_index.insert(id, (Side::Bid, price));
@@ -342,10 +342,7 @@ impl OrderBook {
         let id = order.id.clone();
         *self.trader_order_counts.entry(order.trader.to_lowercase()).or_insert(0) += 1;
 
-        self.asks
-            .entry(price)
-            .or_insert_with(VecDeque::new)
-            .push_back(order);
+        self.asks.entry(price).or_default().push_back(order);
 
         self.order_index.insert(id, (Side::Ask, price));
     }

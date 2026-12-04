@@ -2,7 +2,7 @@
 //!
 //! Tests for ClaimRewards, Unjail, SubmitEvidence, and full epoch flow.
 
-use hyperlicked::app::staking::{Evidence, EvidenceType, MIN_SELF_STAKE, ValidatorStatus};
+use hyperlicked::app::staking::{ValidatorStatus, MIN_SELF_STAKE};
 use hyperlicked::app::Transaction;
 
 use crate::e2e::helpers::*;
@@ -31,7 +31,12 @@ fn test_claim_validator_rewards() {
     let balance_after_register = ctx.balance(TRADER_ALICE);
 
     // Set pending rewards directly
-    ctx.state.staking_mut().validators.get_mut(&TRADER_ALICE.to_string()).unwrap().pending_rewards = 50_000;
+    ctx.state
+        .staking_mut()
+        .validators
+        .get_mut(TRADER_ALICE)
+        .unwrap()
+        .pending_rewards = 50_000;
 
     // Claim rewards
     ctx.state

@@ -176,9 +176,9 @@ async fn main() -> Result<()> {
     if config.mode.is_dev() {
         println!("  Faucet: ${:.2} per account", config.faucet_amount as f64 / 100.0);
     }
-    if config.data_dir.is_some() {
+    if let Some(data_dir) = &config.data_dir {
         println!("  Storage: {} (snapshot every {} blocks)",
-            config.data_dir.as_ref().unwrap(),
+            data_dir,
             config.snapshot_interval);
         println!("  Recovered: height={}, view={}", initial_height, initial_view);
     } else {
@@ -331,7 +331,7 @@ async fn run_consensus_loop(
         let total_pending = bucket0 + bucket1 + bucket2;
 
         // Produce block if there are transactions (or every 10th view for heartbeat)
-        if total_pending > 0 || view % 10 == 0 {
+        if total_pending > 0 || view.is_multiple_of(10) {
             height += 1;
 
             // Create block
@@ -887,7 +887,7 @@ async fn run_consensus_loop(
             }
 
             // Periodic status log every 100 blocks
-            if height % 100 == 0 {
+            if height.is_multiple_of(100) {
                 let uptime = start_time.elapsed();
                 let blocks_per_sec = height as f64 / uptime.as_secs_f64();
                 info!(
@@ -1109,7 +1109,7 @@ async fn run_market_maker_loop(state: SharedState) {
                 }
             }
 
-            if mm.tick_count() % 100 == 0 {
+            if mm.tick_count().is_multiple_of(100) {
                 tracing::debug!(
                     tick = mm.tick_count(),
                     submitted,

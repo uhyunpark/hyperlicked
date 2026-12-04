@@ -91,15 +91,9 @@ fn test_shorts_receive_positive_rate() {
     assert_long_position(&ctx.state, TRADER_ALICE, BTC_SYMBOL);
     assert_short_position(&ctx.state, TRADER_BOB, BTC_SYMBOL);
 
-    // Record initial funding rate (should be 0 initially)
-    let initial_rate = ctx.state.funding_rate(BTC_SYMBOL);
-
     // Advance time past funding interval
     let funding_interval = 3600000;
     ctx.execute_block_at(ctx.timestamp() + funding_interval + 1);
-
-    // After funding, a new rate should be calculated
-    let new_rate = ctx.state.funding_rate(BTC_SYMBOL);
 
     // The rate may or may not have changed depending on premium
     // At minimum, verify the mechanism ran (last funding time updated)

@@ -519,7 +519,7 @@ mod tests {
         let trigger = TriggerOrderEIP712 {
             symbol: "BTC-USDT".to_string(),
             trigger_type: 1, // StopLoss
-            trigger_price: U256::from(45000_00u64), // $45,000
+            trigger_price: U256::from(4_500_000u64), // $45,000
             size: U256::from(100_000_000u64), // 1 BTC
             limit_price: U256::ZERO, // Market order on trigger
             nonce: U256::from(1),

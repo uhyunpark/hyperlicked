@@ -269,6 +269,7 @@ pub fn execute_adl(
 /// Main entry point: process ADL if needed for a liquidation
 ///
 /// Returns ADLSummary if ADL was triggered, None otherwise.
+#[allow(clippy::too_many_arguments, reason = "takes liquidation context")]
 pub fn process_adl_if_needed(
     accounts: &mut AccountManager,
     symbol: &str,

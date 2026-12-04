@@ -245,12 +245,6 @@ impl TriggerOrderBuilder {
         }
     }
 
-    /// Set the trading symbol
-    pub fn symbol(mut self, symbol: &str) -> Self {
-        self.symbol = symbol.into();
-        self
-    }
-
     /// Set the trigger price
     pub fn at_trigger_price(mut self, price: i64) -> Self {
         self.trigger_price = price;
@@ -260,12 +254,6 @@ impl TriggerOrderBuilder {
     /// Set the size
     pub fn with_size(mut self, size: i64) -> Self {
         self.size = size;
-        self
-    }
-
-    /// Set the limit price (for limit trigger orders)
-    pub fn with_limit_price(mut self, price: i64) -> Self {
-        self.limit_price = Some(price);
         self
     }
 
@@ -400,11 +388,12 @@ pub struct AddMarketBuilder {
 impl AddMarketBuilder {
     /// Create an AddMarket transaction for a new symbol
     pub fn new(admin: &str, symbol: &str) -> Self {
-        let mut config = MarketConfig::default();
-        config.symbol = symbol.to_string();
         Self {
             admin: admin.into(),
-            config,
+            config: MarketConfig {
+                symbol: symbol.to_string(),
+                ..Default::default()
+            },
             initial_mark_price: super::fixtures::DEFAULT_ETH_PRICE,
         }
     }

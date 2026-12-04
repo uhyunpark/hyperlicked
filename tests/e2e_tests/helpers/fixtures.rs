@@ -33,9 +33,6 @@ pub const ONE_BTC: i64 = 100_000_000;
 /// Half BTC in satoshis
 pub const HALF_BTC: i64 = 50_000_000;
 
-/// Minimum tick increment for prices (1 cent)
-pub const TICK_SIZE: i64 = 1;
-
 /// Admin address for AddMarket tests
 pub const ADMIN_ADDRESS: &str = "test_admin";
 
@@ -156,46 +153,9 @@ impl TestContext {
             .unwrap_or(0)
     }
 
-    /// Get position size for a trader/symbol
-    pub fn position_size(&self, trader: &str, symbol: &str) -> i64 {
-        self.state
-            .account(trader)
-            .map(|a| a.position(symbol).size)
-            .unwrap_or(0)
-    }
-
-    /// Get position entry price for a trader/symbol
-    pub fn entry_price(&self, trader: &str, symbol: &str) -> i64 {
-        self.state
-            .account(trader)
-            .map(|a| a.position(symbol).entry_price)
-            .unwrap_or(0)
-    }
-
     /// Get best bid price for a symbol
     pub fn best_bid(&self, symbol: &str) -> Option<i64> {
         self.state.orderbook(symbol)?.best_bid()
-    }
-
-    /// Get best ask price for a symbol
-    pub fn best_ask(&self, symbol: &str) -> Option<i64> {
-        self.state.orderbook(symbol)?.best_ask()
-    }
-
-    /// Get orderbook depth at a price level
-    pub fn bid_depth(&self, symbol: &str, limit: usize) -> Vec<(i64, i64)> {
-        self.state
-            .orderbook(symbol)
-            .map(|b| b.bid_levels(limit).into_iter().map(|l| (l.price, l.size)).collect())
-            .unwrap_or_default()
-    }
-
-    /// Get orderbook ask depth
-    pub fn ask_depth(&self, symbol: &str, limit: usize) -> Vec<(i64, i64)> {
-        self.state
-            .orderbook(symbol)
-            .map(|b| b.ask_levels(limit).into_iter().map(|l| (l.price, l.size)).collect())
-            .unwrap_or_default()
     }
 }
 

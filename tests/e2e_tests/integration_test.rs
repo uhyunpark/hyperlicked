@@ -2,8 +2,6 @@
 //!
 //! Full flow scenarios testing multiple features together.
 
-use hyperlicked::app::Transaction;
-
 use crate::e2e::helpers::*;
 
 /// Test full trade lifecycle: deposit → trade → close → withdraw

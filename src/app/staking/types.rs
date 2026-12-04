@@ -8,22 +8,17 @@ use crate::app::Address;
 use crate::types::NodeId;
 
 /// Validator status in the staking system
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ValidatorStatus {
     /// Validator is active and participating in consensus
     Active,
     /// Validator is registered but not in active set (insufficient stake)
+    #[default]
     Inactive,
     /// Validator is temporarily jailed for downtime
     Jailed,
     /// Validator is permanently banned for equivocation (slashed)
     Tombstoned,
-}
-
-impl Default for ValidatorStatus {
-    fn default() -> Self {
-        Self::Inactive
-    }
 }
 
 /// Information about a registered validator

@@ -78,7 +78,7 @@ impl StakingState {
         if self_stake < MIN_SELF_STAKE {
             return Err(StakingError::InsufficientSelfStake);
         }
-        if commission_bps < 0 || commission_bps > super::types::MAX_COMMISSION_BPS {
+        if !(0..=super::types::MAX_COMMISSION_BPS).contains(&commission_bps) {
             return Err(StakingError::InvalidCommission);
         }
         if bls_pubkey.len() != 48 {
@@ -428,17 +428,21 @@ mod tests {
             .unwrap();
 
         // Delegate
-        state.delegate("delegator".into(), "validator".into(), 1000_00).unwrap();
+        state
+            .delegate("delegator".into(), "validator".into(), 100_000)
+            .unwrap();
 
         let val = state.get_validator(&"validator".into()).unwrap();
-        assert_eq!(val.total_stake, MIN_SELF_STAKE + 1000_00);
-        assert_eq!(state.total_staked, MIN_SELF_STAKE + 1000_00);
+        assert_eq!(val.total_stake, MIN_SELF_STAKE + 100_000);
+        assert_eq!(state.total_staked, MIN_SELF_STAKE + 100_000);
 
         // Undelegate
-        state.undelegate("delegator".into(), "validator".into(), 500_00, 0).unwrap();
+        state
+            .undelegate("delegator".into(), "validator".into(), 50_000, 0)
+            .unwrap();
 
         let val = state.get_validator(&"validator".into()).unwrap();
-        assert_eq!(val.total_stake, MIN_SELF_STAKE + 500_00);
+        assert_eq!(val.total_stake, MIN_SELF_STAKE + 50_000);
     }
 
     #[test]
@@ -463,7 +467,7 @@ mod tests {
                 "mid".into(),
                 test_node_id(3),
                 test_bls_key(),
-                MIN_SELF_STAKE + 100_00,
+                MIN_SELF_STAKE + 10_000,
                 500,
             )
             .unwrap();

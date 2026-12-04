@@ -241,7 +241,7 @@ pub fn verify_individually(
         .iter()
         .zip(public_keys.iter())
         .enumerate()
-        .filter_map(|(i, (sig, pk))| if pk.verify(message, *sig) { Some(i) } else { None })
+        .filter_map(|(i, (sig, pk))| if pk.verify(message, sig) { Some(i) } else { None })
         .collect()
 }
 
@@ -585,10 +585,11 @@ mod tests {
             .collect();
 
         // Sign correctly except one signs the wrong message
-        let mut signatures: Vec<BlsSignature> = vec![];
-        signatures.push(keys[0].sign(&messages[0]));        // Valid
-        signatures.push(keys[1].sign(b"WRONG MESSAGE"));    // Invalid
-        signatures.push(keys[2].sign(&messages[2]));        // Valid
+        let signatures: Vec<BlsSignature> = vec![
+            keys[0].sign(&messages[0]),     // Valid
+            keys[1].sign(b"WRONG MESSAGE"), // Invalid
+            keys[2].sign(&messages[2]),     // Valid
+        ];
 
         let valid = verify_multi_message(&signatures, &public_keys, &messages);
         assert_eq!(valid, vec![0, 2], "Only indices 0 and 2 should be valid");
@@ -609,10 +610,11 @@ mod tests {
         let public_keys: Vec<BlsPublicKey> = keys.iter().map(|k| k.public_key()).collect();
 
         // Create valid signatures, but one for wrong message
-        let mut signatures: Vec<BlsSignature> = vec![];
-        signatures.push(keys[0].sign(message));      // Valid
-        signatures.push(keys[1].sign(b"wrong msg")); // Invalid
-        signatures.push(keys[2].sign(message));      // Valid
+        let signatures: Vec<BlsSignature> = vec![
+            keys[0].sign(message),      // Valid
+            keys[1].sign(b"wrong msg"), // Invalid
+            keys[2].sign(message),      // Valid
+        ];
 
         let sig_refs: Vec<&BlsSignature> = signatures.iter().collect();
         let pk_refs: Vec<&BlsPublicKey> = public_keys.iter().collect();

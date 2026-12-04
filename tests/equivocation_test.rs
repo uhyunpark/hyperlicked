@@ -2,11 +2,7 @@
 //!
 //! Tests for Byzantine fault detection: equivocation (double voting).
 
-use std::collections::HashMap;
-
-use hyperlicked::consensus::{
-    EquivocationDetector, EquivocationProof, ConsensusMetrics, VoteCheckResult,
-};
+use hyperlicked::consensus::{ConsensusMetrics, EquivocationDetector, VoteCheckResult};
 use hyperlicked::types::{NodeId, Vote};
 
 fn test_node_id(n: u8) -> NodeId {

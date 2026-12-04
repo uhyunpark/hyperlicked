@@ -18,7 +18,7 @@ fn test_node_id(n: u8) -> NodeId {
 
 /// Create a test propose message
 fn test_message(view: u64) -> Message {
-    Message::Propose(Propose {
+    Message::Propose(Box::new(Propose {
         block: Block {
             view,
             height: view,
@@ -30,7 +30,7 @@ fn test_message(view: u64) -> Message {
             justify: None,
         },
         justify: None,
-    })
+    }))
 }
 
 #[test]

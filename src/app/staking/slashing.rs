@@ -335,7 +335,9 @@ mod tests {
             .unwrap();
 
         // Add delegation
-        state.delegate("delegator".into(), "v1".into(), 100_000_00).unwrap();
+        state
+            .delegate("delegator".into(), "v1".into(), 10_000_000)
+            .unwrap();
 
         let initial_total = state.total_staked;
         let validator = state.get_validator(&"v1".into()).unwrap();

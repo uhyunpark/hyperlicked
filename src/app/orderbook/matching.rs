@@ -241,9 +241,10 @@ mod tests {
     use crate::types::Price;
 
     fn test_config() -> MarketConfig {
-        let mut config = MarketConfig::default();
-        config.min_notional = 0;
-        config
+        MarketConfig {
+            min_notional: 0,
+            ..Default::default()
+        }
     }
 
     fn make_order(id: &str, side: Side, price: Price, size: i64) -> Order {
@@ -660,7 +661,7 @@ mod tests {
     #[test]
     fn test_min_notional_rejected() {
         let mut book = OrderBook::new("BTC-USDT");
-        let mut config = MarketConfig::default();
+        let config = MarketConfig::default();
         // Default min_notional is 1000 ($10)
 
         // Order with sufficient notional should succeed

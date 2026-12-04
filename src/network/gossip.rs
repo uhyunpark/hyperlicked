@@ -341,10 +341,10 @@ mod tests {
     use crate::types::Block;
 
     fn test_message() -> Message {
-        Message::Propose(crate::types::Propose {
+        Message::Propose(Box::new(crate::types::Propose {
             block: Block::genesis(),
             justify: None,
-        })
+        }))
     }
 
     fn test_node_id(n: u8) -> NodeId {

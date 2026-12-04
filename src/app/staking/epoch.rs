@@ -240,11 +240,11 @@ impl StakingState {
             validator.missed_consecutive += 1;
 
             // Auto-jail if too many consecutive misses
-            if validator.missed_consecutive >= super::types::MAX_CONSECUTIVE_MISSED {
-                if validator.status == ValidatorStatus::Active {
-                    validator.status = ValidatorStatus::Jailed;
-                    validator.jail_until = timestamp + JAIL_DURATION_MS;
-                }
+            if validator.missed_consecutive >= super::types::MAX_CONSECUTIVE_MISSED
+                && validator.status == ValidatorStatus::Active
+            {
+                validator.status = ValidatorStatus::Jailed;
+                validator.jail_until = timestamp + JAIL_DURATION_MS;
             }
         }
     }

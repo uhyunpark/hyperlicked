@@ -50,7 +50,7 @@ impl Interval {
     }
 
     /// Parse from string (e.g., "1m", "5m", "1h")
-    pub fn from_str(s: &str) -> Option<Interval> {
+    pub fn parse(s: &str) -> Option<Interval> {
         match s {
             "1m" => Some(Interval::Min1),
             "5m" => Some(Interval::Min5),
@@ -179,7 +179,7 @@ impl CandleManager {
             return;
         }
         let key = (symbol.to_string(), interval);
-        let deque = self.candles.entry(key).or_insert_with(VecDeque::new);
+        let deque = self.candles.entry(key).or_default();
         for candle in candles {
             deque.push_back(candle);
         }
@@ -219,7 +219,7 @@ impl CandleManager {
     ) {
         let bucket = Self::bucket_time(timestamp, interval);
         let key = (symbol.to_string(), interval);
-        let candles = self.candles.entry(key).or_insert_with(VecDeque::new);
+        let candles = self.candles.entry(key).or_default();
 
         // Check if we should update the last candle or create a new one
         if let Some(last) = candles.back_mut() {
@@ -329,9 +329,9 @@ mod tests {
 
     #[test]
     fn test_interval_parsing() {
-        assert_eq!(Interval::from_str("1m"), Some(Interval::Min1));
-        assert_eq!(Interval::from_str("5m"), Some(Interval::Min5));
-        assert_eq!(Interval::from_str("1h"), Some(Interval::Hour1));
-        assert_eq!(Interval::from_str("invalid"), None);
+        assert_eq!(Interval::parse("1m"), Some(Interval::Min1));
+        assert_eq!(Interval::parse("5m"), Some(Interval::Min5));
+        assert_eq!(Interval::parse("1h"), Some(Interval::Hour1));
+        assert_eq!(Interval::parse("invalid"), None);
     }
 }

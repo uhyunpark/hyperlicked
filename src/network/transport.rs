@@ -37,13 +37,16 @@ use super::handshake::{handshake_inbound, handshake_outbound, HandshakeConfig};
 use super::{Network, NetworkConfig};
 use crate::types::{hash_short, Message, NewView, NodeId, Prepare, Propose, ViewChange, Vote};
 
+/// Outbound message channels for connected peers, keyed by node id
+type PeerMap = Arc<RwLock<HashMap<NodeId, mpsc::Sender<Vec<u8>>>>>;
+
 /// TCP-based network implementation with BLS authentication
 pub struct TcpNetwork {
     /// Our node ID
     node_id: NodeId,
 
     /// Connected peers: NodeId -> write half of stream
-    peers: Arc<RwLock<HashMap<NodeId, mpsc::Sender<Vec<u8>>>>>,
+    peers: PeerMap,
 
     /// Channel for received messages
     incoming_rx: mpsc::Receiver<(NodeId, Message)>,
@@ -283,7 +286,8 @@ impl Network for TcpNetwork {
             height = propose.block.height,
             "Broadcasting propose"
         );
-        self.broadcast_internal(&Message::Propose(propose)).await
+        self.broadcast_internal(&Message::Propose(Box::new(propose)))
+            .await
     }
 
     async fn send_vote(&self, to: NodeId, vote: Vote) -> Result<()> {
@@ -347,7 +351,7 @@ impl TcpNetwork {
 async fn handle_connection(
     stream: TcpStream,
     incoming_tx: mpsc::Sender<(NodeId, Message)>,
-    peers: Arc<RwLock<HashMap<NodeId, mpsc::Sender<Vec<u8>>>>>,
+    peers: PeerMap,
     handshake_config: HandshakeConfig,
     gossip_state: Arc<GossipState>,
 ) {
@@ -484,7 +488,7 @@ async fn handle_connection(
 async fn relay_gossip_message(
     gossip_msg: &GossipMessage,
     from: &NodeId,
-    peers: &Arc<RwLock<HashMap<NodeId, mpsc::Sender<Vec<u8>>>>>,
+    peers: &PeerMap,
     gossip_state: &Arc<GossipState>,
 ) {
     // Decrement TTL for relay
@@ -536,7 +540,7 @@ async fn relay_gossip_message(
 async fn connect_to_peer(
     peer_id: NodeId,
     addr: String,
-    peers: Arc<RwLock<HashMap<NodeId, mpsc::Sender<Vec<u8>>>>>,
+    peers: PeerMap,
     incoming_tx: mpsc::Sender<(NodeId, Message)>,
     handshake_config: HandshakeConfig,
     gossip_state: Arc<GossipState>,
@@ -750,10 +754,10 @@ mod tests {
 
     fn create_test_propose() -> Message {
         let block = Block::genesis();
-        Message::Propose(Propose {
+        Message::Propose(Box::new(Propose {
             block,
             justify: None,
-        })
+        }))
     }
 
     fn create_test_vote() -> Message {

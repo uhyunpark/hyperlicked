@@ -265,8 +265,10 @@ mod tests {
         ];
 
         // Use default config with min_sources = 3
-        let mut config = OracleConfig::default();
-        config.min_sources = 3;
+        let config = OracleConfig {
+            min_sources: 3,
+            ..Default::default()
+        };
         oracle.set_config("BTC-USDT", config);
 
         let result = oracle.process_update("BTC-USDT", sources, 1700000000000, Some(5_000_000));
@@ -277,7 +279,7 @@ mod tests {
         assert!(price.is_some());
         // Median should be 5_010_000 (middle value with equal weights)
         let p = price.unwrap();
-        assert!(p >= 5_000_000 && p <= 5_020_000);
+        assert!((5_000_000..=5_020_000).contains(&p));
     }
 
     #[test]
@@ -310,8 +312,10 @@ mod tests {
             make_source("okx", 5_750_000, 1700000000000),
         ];
 
-        let mut config = OracleConfig::default();
-        config.min_sources = 3;
+        let config = OracleConfig {
+            min_sources: 3,
+            ..Default::default()
+        };
         oracle.set_config("BTC-USDT", config);
 
         let result = oracle.process_update("BTC-USDT", sources, 1700000000000, Some(5_000_000));
@@ -335,9 +339,11 @@ mod tests {
         let mut oracle = OracleState::new();
         oracle.enabled = true;
 
-        let mut config = OracleConfig::default();
-        config.min_sources = 3;
-        config.max_deviation_bps = 500; // 5% max deviation
+        let config = OracleConfig {
+            min_sources: 3,
+            max_deviation_bps: 500, // 5% max deviation
+            ..Default::default()
+        };
         oracle.set_config("BTC-USDT", config);
 
         // First update - uses mark price as reference
@@ -351,7 +357,7 @@ mod tests {
 
         // Store the first oracle price
         let first_oracle_price = oracle.prices.get("BTC-USDT").unwrap().price;
-        assert!(first_oracle_price >= 5_000_000 && first_oracle_price <= 5_020_000);
+        assert!((5_000_000..=5_020_000).contains(&first_oracle_price));
 
         // Second update - should compare to previous oracle, not mark
         // Mark price is now manipulated to $6M (20% off), but we should compare to oracle
@@ -376,9 +382,11 @@ mod tests {
         let mut oracle = OracleState::new();
         oracle.enabled = true;
 
-        let mut config = OracleConfig::default();
-        config.min_sources = 3;
-        config.max_deviation_bps = 500; // 5% max deviation
+        let config = OracleConfig {
+            min_sources: 3,
+            max_deviation_bps: 500, // 5% max deviation
+            ..Default::default()
+        };
         oracle.set_config("BTC-USDT", config);
 
         // First update

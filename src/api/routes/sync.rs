@@ -34,9 +34,9 @@ fn export_certificate(cert: &Certificate) -> CertificateExport {
     CertificateExport {
         view: cert.view,
         block_hash: hex::encode(cert.block_hash),
-        app_hash: cert.app_hash.map(|h| hex::encode(h)),
-        voters: cert.voters.iter().map(|v| hex::encode(v)).collect(),
-        bls_pubkeys: cert.bls_pubkeys.iter().map(|pk| hex::encode(pk)).collect(),
+        app_hash: cert.app_hash.map(hex::encode),
+        voters: cert.voters.iter().map(hex::encode).collect(),
+        bls_pubkeys: cert.bls_pubkeys.iter().map(hex::encode).collect(),
         agg_signature: hex::encode(&cert.agg_signature),
     }
 }
@@ -79,8 +79,8 @@ pub async fn get_sync_status(
     Ok(Json(SyncStatus {
         height,
         view,
-        committed_hash: hex::encode(&state_hash),
-        state_hash: hex::encode(&state_hash),
+        committed_hash: hex::encode(state_hash),
+        state_hash: hex::encode(state_hash),
         timestamp,
         latest_snapshot_height,
         is_persistent,

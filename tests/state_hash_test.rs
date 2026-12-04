@@ -292,7 +292,7 @@ fn test_empty_block_minimal_hash_change() {
 
     // Setup some base state
     execute_tx(&mut state, Transaction::Deposit { trader: "alice".into(), amount: 100 });
-    let hash_before = state.compute_state_hash();
+    let _hash_before = state.compute_state_hash();
 
     // Execute empty block (heartbeat)
     let empty_block = Block {
@@ -307,7 +307,7 @@ fn test_empty_block_minimal_hash_change() {
     };
     state.execute(&empty_block);
 
-    let hash_after = state.compute_state_hash();
+    let _hash_after = state.compute_state_hash();
 
     // Hash may change due to timestamp/view updates, but balances are unchanged
     let account = state.account("alice").unwrap();

@@ -232,7 +232,7 @@ mod tests {
         state
             .register_validator(v1.clone(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
             .unwrap();
-        state.delegate(d1.clone(), v1.clone(), 1000_00).unwrap();
+        state.delegate(d1.clone(), v1.clone(), 100_000).unwrap();
 
         // Add some pending rewards directly
         state

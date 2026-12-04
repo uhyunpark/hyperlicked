@@ -132,7 +132,7 @@ pub async fn get_candles(
     use crate::app::Interval;
 
     let interval_str = params.interval.as_deref().unwrap_or("1m");
-    let interval = Interval::from_str(interval_str).ok_or(StatusCode::BAD_REQUEST)?;
+    let interval = Interval::parse(interval_str).ok_or(StatusCode::BAD_REQUEST)?;
     let limit = params.limit.unwrap_or(500).min(10_000);
 
     let app = state.shared.app.read().await;

@@ -296,7 +296,7 @@ fn hash_globals(globals: &GlobalState) -> Hash {
     hasher.update((globals.trigger_count as u64).to_le_bytes());
 
     // Oracle flag
-    hasher.update(&[if globals.oracle_enabled { 1 } else { 0 }]);
+    hasher.update([if globals.oracle_enabled { 1 } else { 0 }]);
 
     hasher.finalize().into()
 }

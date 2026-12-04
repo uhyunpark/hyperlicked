@@ -207,11 +207,11 @@ async fn run_daemon(config: VisorConfig, is_validator: bool) -> anyhow::Result<(
                         upgrade_manager.set_height(height);
 
                         // Check for pending upgrade
-                        if upgrade_manager.check_upgrade_info().is_some() {
-                            if upgrade_manager.should_upgrade() {
-                                info!("Upgrade triggered at height {}", height);
-                                // TODO: Coordinate upgrade
-                            }
+                        if upgrade_manager.check_upgrade_info().is_some()
+                            && upgrade_manager.should_upgrade()
+                        {
+                            info!("Upgrade triggered at height {}", height);
+                            // TODO: Coordinate upgrade
                         }
                     }
                 }
@@ -228,11 +228,7 @@ async fn run_daemon(config: VisorConfig, is_validator: bool) -> anyhow::Result<(
 }
 
 /// Add a binary for a specific version
-async fn add_upgrade(
-    config: VisorConfig,
-    version: &str,
-    binary_path: &PathBuf,
-) -> anyhow::Result<()> {
+async fn add_upgrade(config: VisorConfig, version: &str, binary_path: &Path) -> anyhow::Result<()> {
     let upgrade_manager = UpgradeManager::new(config.clone());
 
     // Verify the binary exists

@@ -208,10 +208,12 @@ pub struct UserSubscription {
 }
 
 /// Registry of user subscriptions by address
+#[derive(Default)]
 pub struct UserRegistry {
     subscriptions: RwLock<HashMap<String, Vec<mpsc::UnboundedSender<UserEvent>>>>,
 }
 
+#[allow(clippy::too_many_arguments, reason = "one arg per event field")]
 impl UserRegistry {
     pub fn new() -> Self {
         Self {

@@ -16,8 +16,8 @@ pub enum Intensity {
 }
 
 impl Intensity {
-    /// Parse from string
-    pub fn from_str(s: &str) -> Self {
+    /// Parse from a case-insensitive name; unknown names fall back to `Medium`
+    pub fn from_name(s: &str) -> Self {
         match s.to_lowercase().as_str() {
             "low" | "showcase" => Intensity::Low,
             "high" | "stress" => Intensity::High,
@@ -73,7 +73,7 @@ impl MarketMakerConfig {
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(100),
             intensity: std::env::var("MM_INTENSITY")
-                .map(|s| Intensity::from_str(&s))
+                .map(|s| Intensity::from_name(&s))
                 .unwrap_or(Intensity::Medium),
             seed: std::env::var("MM_SEED")
                 .ok()
@@ -110,13 +110,13 @@ mod tests {
 
     #[test]
     fn test_intensity_parsing() {
-        assert_eq!(Intensity::from_str("low"), Intensity::Low);
-        assert_eq!(Intensity::from_str("LOW"), Intensity::Low);
-        assert_eq!(Intensity::from_str("showcase"), Intensity::Low);
-        assert_eq!(Intensity::from_str("medium"), Intensity::Medium);
-        assert_eq!(Intensity::from_str("high"), Intensity::High);
-        assert_eq!(Intensity::from_str("stress"), Intensity::High);
-        assert_eq!(Intensity::from_str("unknown"), Intensity::Medium);
+        assert_eq!(Intensity::from_name("low"), Intensity::Low);
+        assert_eq!(Intensity::from_name("LOW"), Intensity::Low);
+        assert_eq!(Intensity::from_name("showcase"), Intensity::Low);
+        assert_eq!(Intensity::from_name("medium"), Intensity::Medium);
+        assert_eq!(Intensity::from_name("high"), Intensity::High);
+        assert_eq!(Intensity::from_name("stress"), Intensity::High);
+        assert_eq!(Intensity::from_name("unknown"), Intensity::Medium);
     }
 
     #[test]
@@ -128,9 +128,10 @@ mod tests {
 
     #[test]
     fn test_total_accounts() {
-        let mut config = MarketMakerConfig::default();
-
-        config.intensity = Intensity::Low;
+        let mut config = MarketMakerConfig {
+            intensity: Intensity::Low,
+            ..Default::default()
+        };
         assert_eq!(config.total_accounts(), 12); // 6 strategies * 2 accounts
 
         config.intensity = Intensity::High;

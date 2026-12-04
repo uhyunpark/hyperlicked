@@ -86,14 +86,14 @@ fn test_verify_individually_multiple_invalid() {
         .collect();
 
     let public_keys: Vec<_> = keys.iter().map(|k| k.public_key()).collect();
-    let mut signatures: Vec<BlsSignature> = vec![];
-
     // Sign different messages for some
-    signatures.push(keys[0].sign(message));      // Valid
-    signatures.push(keys[1].sign(b"wrong1"));    // Invalid
-    signatures.push(keys[2].sign(message));      // Valid
-    signatures.push(keys[3].sign(b"wrong2"));    // Invalid
-    signatures.push(keys[4].sign(message));      // Valid
+    let signatures: Vec<BlsSignature> = vec![
+        keys[0].sign(message),   // Valid
+        keys[1].sign(b"wrong1"), // Invalid
+        keys[2].sign(message),   // Valid
+        keys[3].sign(b"wrong2"), // Invalid
+        keys[4].sign(message),   // Valid
+    ];
 
     let sig_refs: Vec<&BlsSignature> = signatures.iter().collect();
     let pk_refs: Vec<_> = public_keys.iter().collect();

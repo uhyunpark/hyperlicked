@@ -357,6 +357,7 @@ impl AccountManager {
     }
 
     /// Apply a fill to both maker and taker
+    #[allow(clippy::too_many_arguments, reason = "settles both sides of a fill")]
     pub fn apply_fill(
         &mut self,
         maker: &str,

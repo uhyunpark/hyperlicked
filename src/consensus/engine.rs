@@ -246,7 +246,7 @@ where
         let committed = self.process_qc(qc);
 
         // 9. Advance view
-        if let Some(ref qc) = self.safety.high_qc() {
+        if let Some(qc) = self.safety.high_qc() {
             self.pacemaker.advance_view(qc);
         }
 
@@ -321,10 +321,7 @@ where
             .iter()
             .position(|b| b.height == next_height);
 
-        let block_idx = match block_idx {
-            Some(idx) => idx,
-            None => return None, // No sequential block available
-        };
+        let block_idx = block_idx?;
 
         // Remove block from queue
         let block = self.received_blocks.remove(block_idx);

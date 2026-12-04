@@ -23,8 +23,7 @@ use hyperlicked::crypto::bls::BlsSecretKey;
 use hyperlicked::network::{MockNetwork, Network, SyncClient, SyncHandler};
 use hyperlicked::storage::{ConsensusState, PersistentStore, RocksDbStore};
 use hyperlicked::types::{
-    hash_short, Block, Certificate, ConsensusConfig, Hash, Message, Prepare, Propose,
-    SyncRequest, Vote, View,
+    Block, Certificate, ConsensusConfig, Hash, Message, Prepare, Propose, SyncRequest, Vote,
 };
 
 // =============================================================================
@@ -72,10 +71,6 @@ impl TestNode {
 
     fn is_leader(&self) -> bool {
         self.config.is_leader(self.pacemaker.current_view())
-    }
-
-    fn current_view(&self) -> View {
-        self.pacemaker.current_view()
     }
 
     fn get_proposal_parent(&self) -> Block {
@@ -137,7 +132,7 @@ impl TestNode {
             };
             self.network.broadcast_prepare(prepare).await?;
             self.process_qc(qc);
-            if let Some(ref high_qc) = self.safety.high_qc() {
+            if let Some(high_qc) = self.safety.high_qc() {
                 self.pacemaker.advance_view(high_qc);
             }
             return Ok(Some(block));
@@ -184,7 +179,7 @@ impl TestNode {
             let (_from, msg) = self.network.recv().await?;
             match msg {
                 Message::Propose(propose) if propose.block.view == target_view => {
-                    return Ok(propose);
+                    return Ok(*propose);
                 }
                 Message::Vote(vote) => {
                     self.votes.entry(vote.block_hash).or_default().push(vote);
@@ -269,7 +264,7 @@ impl TestNode {
     fn process_prepare(&mut self, prepare: Prepare) {
         self.safety.update_high_qc(prepare.qc.clone());
         self.process_qc(prepare.qc);
-        if let Some(ref high_qc) = self.safety.high_qc() {
+        if let Some(high_qc) = self.safety.high_qc() {
             self.pacemaker.advance_view(high_qc);
         }
     }
@@ -360,40 +355,6 @@ fn create_test_configs(node_ids: &[[u8; 32]]) -> Vec<ConsensusConfig> {
             view_timeout_ms: 500,
             bls_pubkeys: vec![],
             bls_secret_key: None,
-        })
-        .collect()
-}
-
-fn create_bls_configs(node_ids: &[[u8; 32]]) -> Vec<ConsensusConfig> {
-    // Generate BLS keys for each node
-    let keys: Vec<BlsSecretKey> = node_ids
-        .iter()
-        .enumerate()
-        .map(|(i, _)| {
-            let mut seed = [0u8; 32];
-            seed[0] = (i + 1) as u8;
-            seed[31] = 0xBE;
-            BlsSecretKey::from_seed(&seed)
-        })
-        .collect();
-
-    let pubkeys: Vec<Vec<u8>> = keys.iter().map(|k| k.public_key().to_bytes().to_vec()).collect();
-
-    node_ids
-        .iter()
-        .enumerate()
-        .map(|(i, &node_id)| {
-            let mut seed = [0u8; 32];
-            seed[0] = (i + 1) as u8;
-            seed[31] = 0xBE;
-
-            ConsensusConfig {
-                node_id,
-                validators: node_ids.to_vec(),
-                view_timeout_ms: 500,
-                bls_pubkeys: pubkeys.clone(),
-                bls_secret_key: Some(seed),
-            }
         })
         .collect()
 }
@@ -832,7 +793,10 @@ async fn test_sync_handler_responds_to_requests() {
     assert_eq!(response.request_id, 1);
     assert_eq!(response.peer_height, 4);
     // Should return blocks 2, 3, 4
-    assert!(response.blocks.len() >= 1, "Should return at least one block");
+    assert!(
+        !response.blocks.is_empty(),
+        "Should return at least one block"
+    );
 
     println!(
         "SyncHandler returned {} blocks, peer_height={}",

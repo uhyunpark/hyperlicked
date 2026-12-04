@@ -188,21 +188,19 @@ impl VoteAggregator {
         }
 
         // Verify BLS signature if enabled and not skipped
-        if self.use_bls && !self.skip_verification && vote.is_bls() {
-            if !vote.verify_bls() {
-                tracing::warn!(
-                    view = vote.view,
-                    voter = %crate::types::hash_short(&voter),
-                    "Rejecting vote with invalid BLS signature - POTENTIAL BYZANTINE FAULT"
-                );
+        if self.use_bls && !self.skip_verification && vote.is_bls() && !vote.verify_bls() {
+            tracing::warn!(
+                view = vote.view,
+                voter = %crate::types::hash_short(&voter),
+                "Rejecting vote with invalid BLS signature - POTENTIAL BYZANTINE FAULT"
+            );
 
-                // Record metric for monitoring
-                if let Some(ref metrics) = self.metrics {
-                    metrics.record_invalid_vote_signature(&voter);
-                }
-
-                return None;
+            // Record metric for monitoring
+            if let Some(ref metrics) = self.metrics {
+                metrics.record_invalid_vote_signature(&voter);
             }
+
+            return None;
         }
 
         vote_map.insert(voter, vote);
@@ -310,7 +308,7 @@ impl VoteAggregator {
             }
 
             // Use filtered votes and signatures
-            return self.aggregate_valid_signatures(view, block_hash, valid_votes, valid_sigs);
+            self.aggregate_valid_signatures(view, block_hash, valid_votes, valid_sigs)
         }
 
         #[cfg(not(feature = "bls_batch_verify"))]

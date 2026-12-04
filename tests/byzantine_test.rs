@@ -142,7 +142,7 @@ impl BlsTestNode {
                 };
                 self.network.broadcast_prepare(prepare).await?;
                 self.process_qc(qc);
-                if let Some(ref high_qc) = self.safety.high_qc() {
+                if let Some(high_qc) = self.safety.high_qc() {
                     self.pacemaker.advance_view(high_qc);
                 }
                 return Ok(Some(block));
@@ -188,7 +188,7 @@ impl BlsTestNode {
             let (_from, msg) = self.network.recv().await?;
             match msg {
                 Message::Propose(propose) if propose.block.view == target_view => {
-                    return Ok(propose);
+                    return Ok(*propose);
                 }
                 Message::Vote(vote) => {
                     self.votes.entry(vote.block_hash).or_default().push(vote);
@@ -323,7 +323,7 @@ impl BlsTestNode {
 
         self.safety.update_high_qc(prepare.qc.clone());
         self.process_qc(prepare.qc);
-        if let Some(ref high_qc) = self.safety.high_qc() {
+        if let Some(high_qc) = self.safety.high_qc() {
             self.pacemaker.advance_view(high_qc);
         }
     }

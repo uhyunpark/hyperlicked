@@ -290,7 +290,7 @@ impl Config {
 
     /// Get global config instance
     pub fn global() -> &'static Config {
-        CONFIG.get_or_init(|| Config::from_env())
+        CONFIG.get_or_init(Config::from_env)
     }
 
     /// Initialize global config (call once at startup)

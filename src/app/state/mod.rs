@@ -304,7 +304,7 @@ impl AppState {
         }
 
         // Sort by timestamp descending (most recent first)
-        fills.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        fills.sort_by_key(|f| std::cmp::Reverse(f.timestamp));
         fills.truncate(limit);
         fills
     }

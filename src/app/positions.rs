@@ -140,11 +140,12 @@ mod tests {
 
     #[test]
     fn test_position_pnl() {
-        let mut pos = Position::default();
-
         // Long 1 BTC at $50,000
-        pos.size = 100_000_000; // 1 BTC in satoshis
-        pos.entry_price = 5_000_000; // $50,000 in cents
+        let pos = Position {
+            size: 100_000_000,      // 1 BTC in satoshis
+            entry_price: 5_000_000, // $50,000 in cents
+            ..Default::default()
+        };
 
         // Mark at $51,000 -> $1,000 profit
         let pnl = pos.unrealized_pnl(5_100_000);
@@ -153,10 +154,12 @@ mod tests {
 
     #[test]
     fn test_liquidation_price_long() {
-        let mut pos = Position::default();
         // Long 1 BTC at $50,000
-        pos.size = 100_000_000; // 1 BTC
-        pos.entry_price = 5_000_000; // $50,000
+        let pos = Position {
+            size: 100_000_000,      // 1 BTC
+            entry_price: 5_000_000, // $50,000
+            ..Default::default()
+        };
 
         // With $5,000 margin (10% of notional) and 5% maintenance (500 bps)
         // margin_ratio = 10%, so factor = 10000 - 1000 + 500 = 9500
@@ -167,10 +170,12 @@ mod tests {
 
     #[test]
     fn test_liquidation_price_short() {
-        let mut pos = Position::default();
         // Short 1 BTC at $50,000
-        pos.size = -100_000_000; // -1 BTC
-        pos.entry_price = 5_000_000; // $50,000
+        let pos = Position {
+            size: -100_000_000,     // -1 BTC
+            entry_price: 5_000_000, // $50,000
+            ..Default::default()
+        };
 
         // With $5,000 margin (10% of notional) and 5% maintenance (500 bps)
         // margin_ratio = 10%, so factor = 10000 + 1000 - 500 = 10500
@@ -181,16 +186,18 @@ mod tests {
 
     #[test]
     fn test_apply_funding() {
-        let mut pos = Position::default();
-        pos.size = 100_000_000; // 1 BTC
-        pos.entry_price = 5_000_000; // $50,000
+        let mut pos = Position {
+            size: 100_000_000,      // 1 BTC
+            entry_price: 5_000_000, // $50,000
+            ..Default::default()
+        };
 
         // Apply 1% funding rate (100 bps) - long pays
         let payment = pos.apply_funding(100, 5_000_000, 1000);
 
         // Payment = 1 BTC * $50k * 1% = $500, long pays
-        assert_eq!(payment, -500_00); // -$500 (paid)
-        assert_eq!(pos.cumulative_funding, -500_00);
+        assert_eq!(payment, -50_000); // -$500 (paid)
+        assert_eq!(pos.cumulative_funding, -50_000);
         assert_eq!(pos.last_funding_timestamp, 1000);
     }
 }

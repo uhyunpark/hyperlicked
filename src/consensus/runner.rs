@@ -331,7 +331,7 @@ impl ConsensusRunner {
             let prepare = Prepare { view, qc: qc.clone() };
             self.network.broadcast_prepare(prepare).await?;
             self.process_qc(qc);
-            if let Some(ref high_qc) = self.safety.high_qc() {
+            if let Some(high_qc) = self.safety.high_qc() {
                 self.pacemaker.advance_view(high_qc);
             }
         } else {
@@ -528,7 +528,7 @@ impl ConsensusRunner {
             match msg {
                 Message::Propose(propose) => {
                     if propose.block.view == target_view {
-                        return Ok(propose);
+                        return Ok(*propose);
                     }
                     debug!(got = propose.block.view, expected = target_view, "Wrong view proposal");
                 }
@@ -867,7 +867,7 @@ impl ConsensusRunner {
         self.process_qc(prepare.qc);
 
         // Advance view
-        if let Some(ref high_qc) = self.safety.high_qc() {
+        if let Some(high_qc) = self.safety.high_qc() {
             self.pacemaker.advance_view(high_qc);
         }
     }

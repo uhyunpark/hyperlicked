@@ -255,19 +255,28 @@ mod tests {
         let tx = StakingTransaction::Delegate {
             delegator: "d1".into(),
             validator: "v1".into(),
-            amount: 1000_00,
+            amount: 100_000,
         };
         let result = state.execute_tx(tx, 1000).unwrap();
-        assert!(matches!(result, StakingTxResult::Delegated { amount: 1000_00, .. }));
+        assert!(matches!(
+            result,
+            StakingTxResult::Delegated {
+                amount: 100_000,
+                ..
+            }
+        ));
 
         // Undelegate
         let tx = StakingTransaction::Undelegate {
             delegator: "d1".into(),
             validator: "v1".into(),
-            amount: 500_00,
+            amount: 50_000,
         };
         let result = state.execute_tx(tx, 2000).unwrap();
-        assert!(matches!(result, StakingTxResult::Undelegated { amount: 500_00, .. }));
+        assert!(matches!(
+            result,
+            StakingTxResult::Undelegated { amount: 50_000, .. }
+        ));
     }
 
     #[test]
@@ -275,12 +284,18 @@ mod tests {
         let tx = StakingTransaction::Delegate {
             delegator: "d1".into(),
             validator: "v1".into(),
-            amount: 1000_00,
+            amount: 100_000,
         };
 
         let bytes = tx.to_bytes();
         let parsed = StakingTransaction::from_bytes(&bytes).unwrap();
 
-        assert!(matches!(parsed, StakingTransaction::Delegate { amount: 1000_00, .. }));
+        assert!(matches!(
+            parsed,
+            StakingTransaction::Delegate {
+                amount: 100_000,
+                ..
+            }
+        ));
     }
 }

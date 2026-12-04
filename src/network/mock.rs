@@ -142,7 +142,8 @@ impl MockNetwork {
 #[async_trait]
 impl Network for MockNetwork {
     async fn broadcast_propose(&self, propose: Propose) -> anyhow::Result<()> {
-        self.broadcast_internal(Message::Propose(propose)).await
+        self.broadcast_internal(Message::Propose(Box::new(propose)))
+            .await
     }
 
     async fn send_vote(&self, to: NodeId, vote: Vote) -> anyhow::Result<()> {

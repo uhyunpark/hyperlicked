@@ -104,10 +104,7 @@ impl SyncHandler {
         match self.store.load_latest_snapshot(height) {
             Ok(Some((snap_height, snapshot))) => {
                 // Serialize snapshot
-                let data = match serde_json::to_vec(&snapshot) {
-                    Ok(bytes) => Some(bytes),
-                    Err(_) => None,
-                };
+                let data = serde_json::to_vec(&snapshot).ok();
 
                 SnapshotResponse {
                     request_id: req.request_id,

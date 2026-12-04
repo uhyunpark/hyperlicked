@@ -338,7 +338,7 @@ impl PersistentStore for RocksDbStore {
             b"committed_height",
             state.committed_height.to_be_bytes(),
         );
-        batch.put_cf(self.cf(CF_META), b"committed_hash", &state.committed_hash);
+        batch.put_cf(self.cf(CF_META), b"committed_hash", state.committed_hash);
 
         // Atomic write
         self.db.write(batch)?;

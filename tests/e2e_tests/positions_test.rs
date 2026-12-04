@@ -122,7 +122,6 @@ fn test_reduce_realizes_pnl() {
     // Profit = (51000 - 50000) * 1 BTC = $1000 = 100_000 cents
     // (minus fees which are small)
     let alice_balance = ctx.balance(TRADER_ALICE);
-    let expected_profit = 100_000; // $1000 in cents
 
     // Balance should have increased (roughly by profit, minus fees)
     assert!(

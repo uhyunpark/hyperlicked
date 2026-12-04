@@ -160,7 +160,7 @@ fn test_mempool_two_phase_commit() {
     }).unwrap();
 
     // Mempool should have 2 transactions
-    let (b0, b1, b2) = state.mempool_stats();
+    let (b0, _, _) = state.mempool_stats();
     assert_eq!(b0, 2, "Should have 2 deposit transactions in bucket 0");
 
     // Create a block with these transactions

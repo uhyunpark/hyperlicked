@@ -87,31 +87,6 @@ pub fn assert_balance(state: &AppState, trader: &str, expected: i64) {
     );
 }
 
-/// Assert that a trader's balance is within a range
-///
-/// Useful for tests where exact fees are hard to predict
-pub fn assert_balance_range(state: &AppState, trader: &str, min: i64, max: i64) {
-    let actual = state.account(trader).map(|a| a.balance).unwrap_or(0);
-
-    assert!(
-        actual >= min && actual <= max,
-        "Balance for {} not in expected range: expected [{}, {}], got {}",
-        trader, min, max, actual
-    );
-}
-
-/// Assert that a trader's balance changed by a specific amount
-pub fn assert_balance_delta(state: &AppState, trader: &str, initial: i64, expected_delta: i64) {
-    let actual = state.account(trader).map(|a| a.balance).unwrap_or(0);
-    let actual_delta = actual - initial;
-
-    assert_eq!(
-        actual_delta, expected_delta,
-        "Balance delta mismatch for {}: expected {} cents, got {} cents",
-        trader, expected_delta, actual_delta
-    );
-}
-
 /// Assert that an account exists
 pub fn assert_account_exists(state: &AppState, trader: &str) {
     assert!(
@@ -201,21 +176,6 @@ pub fn assert_ask_size_at(state: &AppState, symbol: &str, price: i64, expected_s
 }
 
 // =============================================================================
-// Insurance Fund Assertions
-// =============================================================================
-
-/// Assert the insurance fund balance
-pub fn assert_insurance_fund(state: &AppState, expected: i64) {
-    let actual = state.insurance_fund_balance();
-
-    assert_eq!(
-        actual, expected,
-        "Insurance fund mismatch: expected {} cents, got {} cents",
-        expected, actual
-    );
-}
-
-// =============================================================================
 // Trigger Order Assertions
 // =============================================================================
 
@@ -227,15 +187,6 @@ pub fn assert_trigger_order_count(state: &AppState, trader: &str, expected_count
         actual_count, expected_count,
         "Trigger order count mismatch for {}: expected {}, got {}",
         trader, expected_count, actual_count
-    );
-}
-
-/// Assert that a trigger order exists with a given ID
-pub fn assert_trigger_order_exists(state: &AppState, trigger_id: &str) {
-    assert!(
-        state.trigger_order(trigger_id).is_some(),
-        "Expected trigger order {} to exist",
-        trigger_id
     );
 }
 
@@ -279,21 +230,6 @@ pub fn assert_market_exists(state: &AppState, symbol: &str) {
         state.orderbook(symbol).is_some(),
         "Expected market {} to exist",
         symbol
-    );
-}
-
-/// Assert validator stake amount
-pub fn assert_validator_stake(state: &AppState, operator: &str, expected_stake: i64) {
-    let staking = state.staking();
-    let operator_string = operator.to_string();
-    let validator = staking
-        .get_validator(&operator_string)
-        .expect("validator should exist");
-
-    assert_eq!(
-        validator.total_stake, expected_stake,
-        "Validator {} stake mismatch: expected {}, got {}",
-        operator, expected_stake, validator.total_stake
     );
 }
 

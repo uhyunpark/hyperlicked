@@ -2,8 +2,6 @@
 //!
 //! Tests for dynamic market creation via Transaction::AddMarket.
 
-use hyperlicked::app::Transaction;
-
 use crate::e2e::helpers::*;
 
 /// Test that admin can successfully add a new market

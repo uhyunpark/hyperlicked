@@ -315,7 +315,6 @@ fn test_full_flow() {
 #[test]
 fn test_mempool_3_bucket_ordering() {
     // Transactions should be ordered: deposits → cancels → orders
-    use hyperlicked::app::Mempool;
 
     let mut mempool = hyperlicked::app::Mempool::default();
 

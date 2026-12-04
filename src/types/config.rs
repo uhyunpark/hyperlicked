@@ -110,7 +110,7 @@ impl ConsensusConfig {
         }
 
         // Use view to select a slot in [0, total_stake)
-        let slot = (view % total_stake) as u64;
+        let slot = view % total_stake;
 
         // Find the validator whose cumulative stake range contains this slot
         let mut cumulative: u64 = 0;
