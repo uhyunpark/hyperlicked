@@ -204,7 +204,12 @@ impl Config {
         // Parse peers from PEERS env var (comma-separated URLs)
         let peers: Vec<String> = std::env::var("PEERS")
             .ok()
-            .map(|s| s.split(',').map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect())
+            .map(|s| {
+                s.split(',')
+                    .map(|p| p.trim().to_string())
+                    .filter(|p| !p.is_empty())
+                    .collect()
+            })
             .unwrap_or_default();
 
         Self {

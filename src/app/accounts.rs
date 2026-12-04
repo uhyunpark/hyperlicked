@@ -49,7 +49,11 @@ pub enum NonceResult {
     /// Nonce is too low (already used)
     TooLow { expected: u64 },
     /// Nonce is too far ahead
-    GapTooLarge { expected: u64, got: u64, max_gap: u64 },
+    GapTooLarge {
+        expected: u64,
+        got: u64,
+        max_gap: u64,
+    },
     /// Nonce has already been used (duplicate within gap window)
     AlreadyUsed,
 }
@@ -83,7 +87,9 @@ impl Account {
 
         // Too low - already used or before expected
         if nonce < self.nonce {
-            return NonceResult::TooLow { expected: self.nonce };
+            return NonceResult::TooLow {
+                expected: self.nonce,
+            };
         }
 
         // Check gap tolerance
@@ -165,10 +171,7 @@ impl Account {
             .iter()
             .filter(|(_, pos)| pos.size != 0)
             .map(|(symbol, pos)| {
-                let mark = mark_prices
-                    .get(symbol)
-                    .copied()
-                    .unwrap_or(pos.entry_price);
+                let mark = mark_prices.get(symbol).copied().unwrap_or(pos.entry_price);
                 let notional = pos.notional(mark);
                 ((notional as i128 * maintenance_rate_bps as i128) / 10000) as i64
             })
@@ -429,15 +432,20 @@ impl AccountManager {
                 account.use_nonce_with_gap(nonce);
                 Ok(())
             }
-            NonceResult::TooLow { expected } => {
-                Err(AccountError::InvalidNonce { expected, got: nonce })
-            }
-            NonceResult::GapTooLarge { expected, got, max_gap } => {
-                Err(AccountError::NonceGapTooLarge { expected, got, max_gap })
-            }
-            NonceResult::AlreadyUsed => {
-                Err(AccountError::NonceAlreadyUsed { nonce })
-            }
+            NonceResult::TooLow { expected } => Err(AccountError::InvalidNonce {
+                expected,
+                got: nonce,
+            }),
+            NonceResult::GapTooLarge {
+                expected,
+                got,
+                max_gap,
+            } => Err(AccountError::NonceGapTooLarge {
+                expected,
+                got,
+                max_gap,
+            }),
+            NonceResult::AlreadyUsed => Err(AccountError::NonceAlreadyUsed { nonce }),
         }
     }
 
@@ -468,7 +476,11 @@ pub enum AccountError {
     #[error("invalid nonce: expected {expected}, got {got}")]
     InvalidNonce { expected: u64, got: u64 },
     #[error("nonce gap too large: expected {expected}, got {got}, max gap is {max_gap}")]
-    NonceGapTooLarge { expected: u64, got: u64, max_gap: u64 },
+    NonceGapTooLarge {
+        expected: u64,
+        got: u64,
+        max_gap: u64,
+    },
     #[error("nonce already used: {nonce}")]
     NonceAlreadyUsed { nonce: u64 },
 }
@@ -587,10 +599,16 @@ mod tests {
         );
 
         // Within gap is valid with gap flag
-        assert_eq!(account.validate_nonce_with_gap(7), NonceResult::ValidWithGap);
+        assert_eq!(
+            account.validate_nonce_with_gap(7),
+            NonceResult::ValidWithGap
+        );
 
         // At max gap is valid
-        assert_eq!(account.validate_nonce_with_gap(15), NonceResult::ValidWithGap);
+        assert_eq!(
+            account.validate_nonce_with_gap(15),
+            NonceResult::ValidWithGap
+        );
 
         // Beyond max gap is invalid
         assert_eq!(

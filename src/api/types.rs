@@ -372,11 +372,11 @@ pub struct TriggerOrderDetails {
     pub trigger_type: u8, // 1 = StopLoss, 2 = TakeProfit
     #[serde(rename = "triggerPrice")]
     pub trigger_price: String, // BigInt as string
-    pub size: String,          // BigInt as string
+    pub size: String, // BigInt as string
     #[serde(rename = "limitPrice")]
-    pub limit_price: String,   // BigInt as string (0 = no limit)
-    pub nonce: String,         // BigInt as string
-    pub owner: String,         // Address
+    pub limit_price: String, // BigInt as string (0 = no limit)
+    pub nonce: String, // BigInt as string
+    pub owner: String, // Address
     pub cloid: Option<String>,
 }
 
@@ -386,8 +386,8 @@ pub struct CancelTriggerOrderDetails {
     #[serde(rename = "triggerOrderId")]
     pub trigger_order_id: Option<String>,
     pub symbol: Option<String>,
-    pub nonce: String,  // BigInt as string
-    pub owner: String,  // Address
+    pub nonce: String, // BigInt as string
+    pub owner: String, // Address
     pub cloid: Option<String>,
 }
 

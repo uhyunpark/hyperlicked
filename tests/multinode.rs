@@ -237,7 +237,12 @@ impl TestNode {
             self.safety.update_high_qc(justify);
         }
 
-        Some(Vote::new(view, block.hash(), local_app_hash, self.config.node_id))
+        Some(Vote::new(
+            view,
+            block.hash(),
+            local_app_hash,
+            self.config.node_id,
+        ))
     }
 
     fn process_prepare(&mut self, prepare: Prepare) {
@@ -439,11 +444,7 @@ async fn test_transactions_included_in_blocks() {
         let node = node.lock().await;
         let account = node.app.account("alice");
 
-        println!(
-            "Node {} alice balance: {:?}",
-            i,
-            account.map(|a| a.balance)
-        );
+        println!("Node {} alice balance: {:?}", i, account.map(|a| a.balance));
 
         // After block execution, alice should have her deposit
         if node.committed_height >= 1 {

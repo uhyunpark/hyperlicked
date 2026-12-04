@@ -116,7 +116,13 @@ mod tests {
     fn test_manual_jail() {
         let mut state = StakingState::new();
         state
-            .register_validator("v1".into(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "v1".into(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
 
         // Manually jail
@@ -136,7 +142,13 @@ mod tests {
     fn test_can_unjail() {
         let mut state = StakingState::new();
         state
-            .register_validator("v1".into(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "v1".into(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
 
         state.manual_jail("v1", 1000, Some(5000));

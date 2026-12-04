@@ -113,7 +113,8 @@ pub async fn get_oracle_sources(
         .get(&symbol)
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let response: Vec<PriceSourceResponse> = sources.iter().map(PriceSourceResponse::from).collect();
+    let response: Vec<PriceSourceResponse> =
+        sources.iter().map(PriceSourceResponse::from).collect();
 
     Ok(Json(response))
 }

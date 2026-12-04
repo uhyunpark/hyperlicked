@@ -75,7 +75,10 @@ async fn verify_subscription_auth(
     let (signature, timestamp) = match (signature, timestamp) {
         (Some(sig), Some(ts)) => (sig, ts),
         _ => {
-            warn!(address, "Subscription rejected: missing signature or timestamp");
+            warn!(
+                address,
+                "Subscription rejected: missing signature or timestamp"
+            );
             return false;
         }
     };
@@ -87,7 +90,10 @@ async fn verify_subscription_auth(
         .as_secs();
 
     if now.abs_diff(*timestamp) > 300 {
-        warn!(address, timestamp, now, "Subscription rejected: timestamp too old");
+        warn!(
+            address,
+            timestamp, now, "Subscription rejected: timestamp too old"
+        );
         return false;
     }
 

@@ -134,8 +134,7 @@ impl BlsTestNode {
                 .collect();
 
             if let Ok(agg_sig) = aggregate_signatures(&sigs) {
-                let qc =
-                    Certificate::new_bls(view, block_hash, votes, agg_sig.to_bytes().to_vec());
+                let qc = Certificate::new_bls(view, block_hash, votes, agg_sig.to_bytes().to_vec());
                 let prepare = Prepare {
                     view,
                     qc: qc.clone(),
@@ -248,27 +247,19 @@ impl BlsTestNode {
 
         // SECURITY: Verify QC before any state mutation
         if height > 1 {
-            let justify = propose
-                .justify
-                .as_ref()
-                .or(block.justify.as_ref());
+            let justify = propose.justify.as_ref().or(block.justify.as_ref());
 
             if let Some(cert) = justify {
                 // Verify QC certifies parent
                 if cert.block_hash != block.parent {
-                    eprintln!(
-                        "Rejecting proposal: QC block_hash doesn't match parent"
-                    );
+                    eprintln!("Rejecting proposal: QC block_hash doesn't match parent");
                     return None;
                 }
 
                 // Verify BLS signature if present
                 if cert.is_bls() {
                     if let Err(e) = cert.verify_bls() {
-                        eprintln!(
-                            "Rejecting proposal at view {}: invalid BLS QC: {}",
-                            view, e
-                        );
+                        eprintln!("Rejecting proposal at view {}: invalid BLS QC: {}", view, e);
                         return None;
                     }
                 }
@@ -385,10 +376,7 @@ fn create_bls_keys(count: usize) -> Vec<BlsSecretKey> {
         .collect()
 }
 
-fn create_bls_configs(
-    node_ids: &[[u8; 32]],
-    keys: &[BlsSecretKey],
-) -> Vec<ConsensusConfig> {
+fn create_bls_configs(node_ids: &[[u8; 32]], keys: &[BlsSecretKey]) -> Vec<ConsensusConfig> {
     let pubkeys: Vec<Vec<u8>> = keys
         .iter()
         .map(|k| k.public_key().to_bytes().to_vec())
@@ -458,9 +446,21 @@ async fn test_byzantine_leader_fabricated_qc_rejected() {
     let (net0, net1, net2) = MockNetwork::create_connected_trio();
 
     let mut nodes: Vec<Arc<Mutex<BlsTestNode>>> = vec![
-        Arc::new(Mutex::new(BlsTestNode::new(configs[0].clone(), net0, keys[0].clone()))),
-        Arc::new(Mutex::new(BlsTestNode::new(configs[1].clone(), net1, keys[1].clone()))),
-        Arc::new(Mutex::new(BlsTestNode::new(configs[2].clone(), net2, keys[2].clone()))),
+        Arc::new(Mutex::new(BlsTestNode::new(
+            configs[0].clone(),
+            net0,
+            keys[0].clone(),
+        ))),
+        Arc::new(Mutex::new(BlsTestNode::new(
+            configs[1].clone(),
+            net1,
+            keys[1].clone(),
+        ))),
+        Arc::new(Mutex::new(BlsTestNode::new(
+            configs[2].clone(),
+            net2,
+            keys[2].clone(),
+        ))),
     ];
 
     // Run 3 honest rounds to establish state
@@ -678,9 +678,21 @@ async fn test_multivalidator_determinism_identical_state() {
     let (net0, net1, net2) = MockNetwork::create_connected_trio();
 
     let mut nodes: Vec<Arc<Mutex<BlsTestNode>>> = vec![
-        Arc::new(Mutex::new(BlsTestNode::new(configs[0].clone(), net0, keys[0].clone()))),
-        Arc::new(Mutex::new(BlsTestNode::new(configs[1].clone(), net1, keys[1].clone()))),
-        Arc::new(Mutex::new(BlsTestNode::new(configs[2].clone(), net2, keys[2].clone()))),
+        Arc::new(Mutex::new(BlsTestNode::new(
+            configs[0].clone(),
+            net0,
+            keys[0].clone(),
+        ))),
+        Arc::new(Mutex::new(BlsTestNode::new(
+            configs[1].clone(),
+            net1,
+            keys[1].clone(),
+        ))),
+        Arc::new(Mutex::new(BlsTestNode::new(
+            configs[2].clone(),
+            net2,
+            keys[2].clone(),
+        ))),
     ];
 
     // Submit transactions to the leader node
@@ -715,7 +727,8 @@ async fn test_multivalidator_determinism_identical_state() {
         assert!(
             height >= 1,
             "Node {} should have committed at least 1 block, got {}",
-            i, height
+            i,
+            height
         );
     }
 
@@ -737,7 +750,8 @@ async fn test_multivalidator_determinism_identical_state() {
             let first = hashes_at_height[0];
             for (i, hash) in hashes_at_height.iter().enumerate().skip(1) {
                 assert_eq!(
-                    first, *hash,
+                    first,
+                    *hash,
                     "Block hash mismatch at height {}: node 0 has {}, node {} has {}",
                     h,
                     hash_short(&first),
@@ -766,9 +780,12 @@ async fn test_multivalidator_determinism_identical_state() {
         let first = non_none_balances[0];
         for (i, &bal) in non_none_balances.iter().enumerate().skip(1) {
             assert_eq!(
-                first, bal,
+                first,
+                bal,
                 "Balance mismatch: node 0 has {}, node {} has {}",
-                first, i + 1, bal
+                first,
+                i + 1,
+                bal
             );
         }
     }
@@ -828,7 +845,11 @@ async fn test_state_hash_divergence_prevents_quorum() {
     let mixed_qc = Certificate::new_bls(
         0,
         block_hash,
-        vec![honest_vote_0.clone(), honest_vote_1.clone(), divergent_vote.clone()],
+        vec![
+            honest_vote_0.clone(),
+            honest_vote_1.clone(),
+            divergent_vote.clone(),
+        ],
         agg_sig.to_bytes().to_vec(),
     );
 

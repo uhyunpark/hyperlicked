@@ -1,5 +1,5 @@
 //! Hyperlicked
-//! 
+//!
 //! A mock implementation of Hyperlicked for testing and development.
 //! A high-performance perpetual futures exchange built with HotStuff-2 consensus.
 //!
@@ -41,7 +41,7 @@ pub mod types;
 pub mod visor;
 
 // Re-exports for convenience
-pub use api::{SharedState, create_router};
+pub use api::{create_router, SharedState};
 pub use app::AppState;
 pub use consensus::{Engine, MemoryBlockStore, NoOpApp};
 pub use network::{Network, NetworkConfig, TcpNetwork};

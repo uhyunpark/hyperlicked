@@ -14,7 +14,10 @@ pub async fn add_market(
 ) -> Result<Json<AddMarketResponse>, (StatusCode, String)> {
     // Verify signature
     let verified = verify_add_market(&req, &state.eip712_signer).map_err(|e| {
-        (StatusCode::UNAUTHORIZED, format!("verification failed: {}", e))
+        (
+            StatusCode::UNAUTHORIZED,
+            format!("verification failed: {}", e),
+        )
     })?;
 
     let symbol = verified.symbol.clone();
@@ -39,9 +42,8 @@ pub async fn add_market(
 
     // Submit to mempool
     let mut app = state.shared.app.write().await;
-    app.submit_tx(tx).map_err(|e| {
-        (StatusCode::BAD_REQUEST, format!("submit failed: {}", e))
-    })?;
+    app.submit_tx(tx)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("submit failed: {}", e)))?;
 
     Ok(Json(AddMarketResponse {
         status: "ok".to_string(),

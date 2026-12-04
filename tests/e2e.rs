@@ -77,7 +77,8 @@ fn test_blocks_chain_correctly() {
             blocks[i].parent,
             blocks[i - 1].hash(),
             "Block {} should reference block {}",
-            i, i - 1
+            i,
+            i - 1
         );
         assert_eq!(
             blocks[i].height,
@@ -121,37 +122,45 @@ fn test_order_matching() {
     let mut state = AppState::new();
 
     // Deposit for both traders
-    state.submit_tx(Transaction::Deposit {
-        trader: "alice".into(),
-        amount: 100_000_000, // $1M
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "alice".into(),
+            amount: 100_000_000, // $1M
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::Deposit {
-        trader: "bob".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "bob".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
     // Alice places bid at $50,000
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "alice".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Bid,
-        price: 5_000_000, // $50,000 in cents
-        size: 100_000_000, // 1 BTC in satoshis
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "alice".into(),
+            symbol: "BTC-USDT".into(),
+            side: Side::Bid,
+            price: 5_000_000,  // $50,000 in cents
+            size: 100_000_000, // 1 BTC in satoshis
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // Bob places ask at $49,000 (should match)
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "bob".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Ask,
-        price: 4_900_000,
-        size: 100_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "bob".into(),
+            symbol: "BTC-USDT".into(),
+            side: Side::Ask,
+            price: 4_900_000,
+            size: 100_000_000,
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // Execute block to process transactions
     let block = hyperlicked::types::Block {
@@ -192,36 +201,44 @@ fn test_position_updates() {
     let mut state = AppState::new();
 
     // Setup: Alice deposits and goes long
-    state.submit_tx(Transaction::Deposit {
-        trader: "alice".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "alice".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::Deposit {
-        trader: "bob".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "bob".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
     // Alice bids, Bob hits
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "alice".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Bid,
-        price: 5_000_000,
-        size: 200_000_000, // 2 BTC
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "alice".into(),
+            symbol: "BTC-USDT".into(),
+            side: Side::Bid,
+            price: 5_000_000,
+            size: 200_000_000, // 2 BTC
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "bob".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Ask,
-        price: 5_000_000,
-        size: 100_000_000, // 1 BTC (partial)
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "bob".into(),
+            symbol: "BTC-USDT".into(),
+            side: Side::Ask,
+            price: 5_000_000,
+            size: 100_000_000, // 1 BTC (partial)
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // Execute
     let block = hyperlicked::types::Block {
@@ -240,7 +257,10 @@ fn test_position_updates() {
 
     // Alice should have 1 BTC (partial fill), with remaining order on book
     let alice_pos = state.account("alice").unwrap().position("BTC-USDT");
-    assert_eq!(alice_pos.size, 100_000_000, "Alice should have 1 BTC from partial fill");
+    assert_eq!(
+        alice_pos.size, 100_000_000,
+        "Alice should have 1 BTC from partial fill"
+    );
 
     // Check orderbook still has Alice's remaining order
     let book = state.orderbook("BTC-USDT").unwrap();
@@ -258,35 +278,43 @@ fn test_full_flow() {
     let mut state = AppState::new();
 
     // 1. Submit transactions to mempool
-    state.submit_tx(Transaction::Deposit {
-        trader: "alice".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "alice".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::Deposit {
-        trader: "bob".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "bob".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "alice".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Bid,
-        price: 5_000_000,
-        size: 100_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "alice".into(),
+            symbol: "BTC-USDT".into(),
+            side: Side::Bid,
+            price: 5_000_000,
+            size: 100_000_000,
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::PlaceOrder {
-        trader: "bob".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Ask,
-        price: 5_000_000,
-        size: 100_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::PlaceOrder {
+            trader: "bob".into(),
+            symbol: "BTC-USDT".into(),
+            side: Side::Ask,
+            price: 5_000_000,
+            size: 100_000_000,
+            order_type: OrderType::Gtc,
+            reduce_only: false,
+        })
+        .unwrap();
 
     // 2. Create engine with our state
     let store = MemoryBlockStore::new();
@@ -320,25 +348,40 @@ fn test_mempool_3_bucket_ordering() {
     let mut mempool = hyperlicked::app::Mempool::default();
 
     // Add in wrong order
-    mempool.add(Transaction::PlaceOrder {
-        trader: "alice".into(),
-        symbol: "BTC-USDT".into(),
-        side: Side::Bid,
-        price: 5_000_000,
-        size: 100_000_000,
-        order_type: OrderType::Gtc,
-        reduce_only: false,
-    }, 1).unwrap();
+    mempool
+        .add(
+            Transaction::PlaceOrder {
+                trader: "alice".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Bid,
+                price: 5_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            },
+            1,
+        )
+        .unwrap();
 
-    mempool.add(Transaction::CancelOrder {
-        trader: "bob".into(),
-        order_id: "order1".into(),
-    }, 2).unwrap();
+    mempool
+        .add(
+            Transaction::CancelOrder {
+                trader: "bob".into(),
+                order_id: "order1".into(),
+            },
+            2,
+        )
+        .unwrap();
 
-    mempool.add(Transaction::Deposit {
-        trader: "charlie".into(),
-        amount: 1000,
-    }, 3).unwrap();
+    mempool
+        .add(
+            Transaction::Deposit {
+                trader: "charlie".into(),
+                amount: 1000,
+            },
+            3,
+        )
+        .unwrap();
 
     // Extract
     let txs = mempool.prepare_block(10);

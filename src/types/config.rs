@@ -28,7 +28,9 @@ impl ConsensusConfig {
 
     /// Number of validators with optional dynamic override
     pub fn n_with(&self, dynamic: Option<&[NodeId]>) -> usize {
-        dynamic.map(|d| d.len()).unwrap_or_else(|| self.validators.len())
+        dynamic
+            .map(|d| d.len())
+            .unwrap_or_else(|| self.validators.len())
     }
 
     /// Maximum Byzantine faults tolerated: f = (n-1)/3
@@ -174,7 +176,8 @@ impl ConsensusConfig {
 
     /// Get our BLS secret key
     pub fn bls_secret_key(&self) -> Option<BlsSecretKey> {
-        self.bls_secret_key.map(|seed| BlsSecretKey::from_seed(&seed))
+        self.bls_secret_key
+            .map(|seed| BlsSecretKey::from_seed(&seed))
     }
 }
 
@@ -208,11 +211,7 @@ mod tests {
         let config = test_config();
 
         // Equal stakes should behave like round-robin
-        let stakes = vec![
-            ([1u8; 32], 100),
-            ([2u8; 32], 100),
-            ([3u8; 32], 100),
-        ];
+        let stakes = vec![([1u8; 32], 100), ([2u8; 32], 100), ([3u8; 32], 100)];
 
         // Total 300, so slots 0-99 -> v1, 100-199 -> v2, 200-299 -> v3
         assert_eq!(config.leader_of_weighted(0, &stakes), [1u8; 32]);
@@ -226,11 +225,7 @@ mod tests {
         let config = test_config();
 
         // Validator 2 has 2x the stake of others
-        let stakes = vec![
-            ([1u8; 32], 100),
-            ([2u8; 32], 200),
-            ([3u8; 32], 100),
-        ];
+        let stakes = vec![([1u8; 32], 100), ([2u8; 32], 200), ([3u8; 32], 100)];
 
         // Total 400: 0-99 -> v1, 100-299 -> v2, 300-399 -> v3
         assert_eq!(config.leader_of_weighted(0, &stakes), [1u8; 32]);
@@ -246,11 +241,7 @@ mod tests {
         let config = test_config();
 
         // Validator 1 has 10%, validator 2 has 30%, validator 3 has 60%
-        let stakes = vec![
-            ([1u8; 32], 100),
-            ([2u8; 32], 300),
-            ([3u8; 32], 600),
-        ];
+        let stakes = vec![([1u8; 32], 100), ([2u8; 32], 300), ([3u8; 32], 600)];
 
         // Count how many times each validator is leader over 1000 views
         let mut counts = [0u32; 3];
@@ -286,11 +277,7 @@ mod tests {
         let config = test_config();
 
         // All zero stakes should fall back to round-robin
-        let stakes = vec![
-            ([1u8; 32], 0),
-            ([2u8; 32], 0),
-            ([3u8; 32], 0),
-        ];
+        let stakes = vec![([1u8; 32], 0), ([2u8; 32], 0), ([3u8; 32], 0)];
 
         // Falls back to round-robin
         assert_eq!(config.leader_of_weighted(0, &stakes), [1u8; 32]);

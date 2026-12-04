@@ -191,11 +191,11 @@ pub struct AssetCtxResponse {
     pub mark_price: i64,
     pub oracle_price: Option<i64>,
     pub mid_price: i64,
-    pub funding_rate: i64,     // 1/1M units
-    pub premium: i64,          // 1/1M units
-    pub open_interest: i64,    // satoshis
-    pub prev_day_price: i64,   // cents
-    pub day_volume: i64,       // satoshis
+    pub funding_rate: i64,        // 1/1M units
+    pub premium: i64,             // 1/1M units
+    pub open_interest: i64,       // satoshis
+    pub prev_day_price: i64,      // cents
+    pub day_volume: i64,          // satoshis
     pub day_notional_volume: i64, // cents
     pub next_funding_time: u64,
     pub timestamp: u64,
@@ -223,7 +223,9 @@ pub async fn get_asset_ctx(
         symbol: symbol.clone(),
         mark_price: app.mark_price(&symbol).unwrap_or(0),
         oracle_price: app.oracle_price(&symbol),
-        mid_price: app.mid_price(&symbol).unwrap_or(app.mark_price(&symbol).unwrap_or(0)),
+        mid_price: app
+            .mid_price(&symbol)
+            .unwrap_or(app.mark_price(&symbol).unwrap_or(0)),
         funding_rate: funding_rate_1m,
         premium: app.premium(&symbol).unwrap_or(0),
         open_interest: app.get_open_interest(&symbol),

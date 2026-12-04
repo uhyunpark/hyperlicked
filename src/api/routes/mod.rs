@@ -10,8 +10,8 @@
 //! - Heavy: 20 req/min (sync, snapshots)
 
 mod account;
-mod admin;
 mod adl;
+mod admin;
 mod chain;
 mod market;
 mod oracle;
@@ -29,7 +29,9 @@ use axum::{
 };
 
 use super::handlers::{deposit, register_delegation, submit_order_legacy, withdraw};
-use super::rate_limit::{rate_limit_heavy, rate_limit_read, rate_limit_trading, RateLimiter, SharedRateLimiter};
+use super::rate_limit::{
+    rate_limit_heavy, rate_limit_read, rate_limit_trading, RateLimiter, SharedRateLimiter,
+};
 use super::state::SharedState;
 use super::types::ApiState;
 use crate::storage::PersistentStore;
@@ -65,7 +67,10 @@ pub fn create_router_with_store(
         .route("/accounts/:address/positions", get(account::get_positions))
         .route("/accounts/:address/orders", get(account::get_orders))
         .route("/accounts/:address/nonce", get(account::get_nonce))
-        .route("/accounts/:address/funding", get(account::get_account_funding))
+        .route(
+            "/accounts/:address/funding",
+            get(account::get_account_funding),
+        )
         .route("/accounts/:address/fills", get(account::get_user_fills))
         .route(
             "/accounts/:address/trigger-orders",
@@ -78,9 +83,18 @@ pub fn create_router_with_store(
         // Staking endpoints
         .route("/staking/validators", get(staking::get_validators))
         .route("/staking/validators/:operator", get(staking::get_validator))
-        .route("/staking/delegations/:address", get(staking::get_delegations))
-        .route("/staking/unstakes/:address", get(staking::get_pending_unstakes))
-        .route("/staking/summary/:address", get(staking::get_staking_summary))
+        .route(
+            "/staking/delegations/:address",
+            get(staking::get_delegations),
+        )
+        .route(
+            "/staking/unstakes/:address",
+            get(staking::get_pending_unstakes),
+        )
+        .route(
+            "/staking/summary/:address",
+            get(staking::get_staking_summary),
+        )
         .route("/staking/epoch", get(staking::get_epoch))
         // Oracle read endpoints
         .route("/oracle/status", get(oracle::get_oracle_status))
@@ -101,7 +115,10 @@ pub fn create_router_with_store(
         .route("/orders/cancel", post(order::cancel_order))
         // Trigger orders (Stop Loss / Take Profit)
         .route("/trigger-orders", post(trigger::place_trigger_order))
-        .route("/trigger-orders/cancel", post(trigger::cancel_trigger_order))
+        .route(
+            "/trigger-orders/cancel",
+            post(trigger::cancel_trigger_order),
+        )
         // Agent delegation
         .route("/delegations", post(register_delegation))
         // Deposit/Withdraw

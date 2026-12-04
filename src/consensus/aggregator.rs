@@ -257,16 +257,15 @@ impl VoteAggregator {
 
             for (vote, sig) in votes.iter().zip(signatures.iter()) {
                 // Parse public key
-                let pk = vote.bls_pubkey.as_ref()
-                    .and_then(|bytes| {
-                        if bytes.len() == 48 {
-                            let mut arr = [0u8; 48];
-                            arr.copy_from_slice(bytes);
-                            BlsPublicKey::from_bytes(&arr).ok()
-                        } else {
-                            None
-                        }
-                    });
+                let pk = vote.bls_pubkey.as_ref().and_then(|bytes| {
+                    if bytes.len() == 48 {
+                        let mut arr = [0u8; 48];
+                        arr.copy_from_slice(bytes);
+                        BlsPublicKey::from_bytes(&arr).ok()
+                    } else {
+                        None
+                    }
+                });
 
                 let pk = match pk {
                     Some(pk) => pk,
@@ -504,7 +503,11 @@ mod tests {
 
         // Should reject tampered vote
         agg.add_vote(tampered_vote);
-        assert_eq!(agg.vote_count(1, &hash), 0, "Tampered vote should be rejected");
+        assert_eq!(
+            agg.vote_count(1, &hash),
+            0,
+            "Tampered vote should be rejected"
+        );
     }
 
     #[test]
@@ -526,7 +529,11 @@ mod tests {
         let cert = agg.add_vote(tampered_vote);
         assert!(cert.is_none(), "Quorum not reached yet");
         // Vote is stored under tampered_hash (because that's what's in the vote)
-        assert_eq!(agg.vote_count(1, &tampered_hash), 1, "Should accept when verification skipped");
+        assert_eq!(
+            agg.vote_count(1, &tampered_hash),
+            1,
+            "Should accept when verification skipped"
+        );
     }
 
     // ==========================================================================
@@ -559,7 +566,11 @@ mod tests {
         // 6th should fail
         let result = limiter.check_and_record(&voter);
         assert!(result.is_err());
-        if let Err(RateLimitError::RateLimitExceeded { votes_in_window, max }) = result {
+        if let Err(RateLimitError::RateLimitExceeded {
+            votes_in_window,
+            max,
+        }) = result
+        {
             assert_eq!(votes_in_window, 5);
             assert_eq!(max, 5);
         }
@@ -618,6 +629,10 @@ mod tests {
         assert!(result.is_none(), "Rate limited vote should return None");
 
         // Verify the vote wasn't stored
-        assert_eq!(agg.vote_count(1000, &hash), 0, "Rate limited vote should not be stored");
+        assert_eq!(
+            agg.vote_count(1000, &hash),
+            0,
+            "Rate limited vote should not be stored"
+        );
     }
 }

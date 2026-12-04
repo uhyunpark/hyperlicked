@@ -96,7 +96,6 @@ impl Vote {
         data
     }
 
-
     /// Check if this vote uses BLS signature
     pub fn is_bls(&self) -> bool {
         self.signature.len() == 96 && self.bls_pubkey.is_some()
@@ -193,17 +192,9 @@ impl Certificate {
     /// Create a certificate with BLS aggregation
     ///
     /// All votes must have the same app_hash for the aggregate signature to verify.
-    pub fn new_bls(
-        view: View,
-        block_hash: Hash,
-        votes: Vec<Vote>,
-        agg_signature: Vec<u8>,
-    ) -> Self {
+    pub fn new_bls(view: View, block_hash: Hash, votes: Vec<Vote>, agg_signature: Vec<u8>) -> Self {
         let voters = votes.iter().map(|v| v.voter).collect();
-        let bls_pubkeys = votes
-            .iter()
-            .filter_map(|v| v.bls_pubkey.clone())
-            .collect();
+        let bls_pubkeys = votes.iter().filter_map(|v| v.bls_pubkey.clone()).collect();
         // Extract app_hash - all votes should have the same one for valid QC
         let app_hash = votes.first().map(|v| v.app_hash);
 
@@ -239,14 +230,16 @@ impl Certificate {
     ///
     /// Returns Ok(()) if verification passes, Err with reason otherwise.
     pub fn verify_bls(&self) -> Result<(), String> {
-        use crate::crypto::bls::{BlsPublicKey, BlsSignature, verify_aggregate_same_message};
+        use crate::crypto::bls::{verify_aggregate_same_message, BlsPublicKey, BlsSignature};
 
         if !self.is_bls() {
             return Err("Not a BLS certificate".to_string());
         }
 
         // Must have app_hash for verification
-        let app_hash = self.app_hash.ok_or("Certificate missing app_hash for BLS verification")?;
+        let app_hash = self
+            .app_hash
+            .ok_or("Certificate missing app_hash for BLS verification")?;
 
         // Must have voters and matching pubkeys
         if self.voters.is_empty() {

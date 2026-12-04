@@ -14,21 +14,25 @@ fn test_block_payload_contains_transactions() {
     let mut state = AppState::new();
 
     // Submit a deposit transaction
-    state.submit_tx(Transaction::Deposit {
-        trader: "alice".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "alice".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
     // Prepare payload (should serialize the transaction)
     let genesis = Block::genesis();
     let payload = state.prepare_payload(&genesis);
 
     // Payload should not be empty since we have a pending tx
-    assert!(!payload.is_empty(), "Payload should contain serialized transactions");
+    assert!(
+        !payload.is_empty(),
+        "Payload should contain serialized transactions"
+    );
 
     // Deserialize payload to verify it contains the transaction
-    let txs: Vec<Transaction> = bincode::deserialize(&payload)
-        .expect("Should deserialize payload");
+    let txs: Vec<Transaction> = bincode::deserialize(&payload).expect("Should deserialize payload");
     assert_eq!(txs.len(), 1, "Should have one transaction in payload");
 
     // Verify it's a deposit
@@ -69,7 +73,10 @@ fn test_block_execution_applies_transactions() {
 
     // Verify the deposit was applied
     let account = state.account("bob").expect("Bob should have an account");
-    assert_eq!(account.balance, 50_000_000, "Bob should have deposited funds");
+    assert_eq!(
+        account.balance, 50_000_000,
+        "Bob should have deposited funds"
+    );
 }
 
 /// Test state recovery by replaying blocks
@@ -80,8 +87,14 @@ fn test_state_recovery_via_block_replay() {
 
     // Execute several transactions through blocks
     let txs_block1 = vec![
-        Transaction::Deposit { trader: "alice".into(), amount: 100_000_000 },
-        Transaction::Deposit { trader: "bob".into(), amount: 50_000_000 },
+        Transaction::Deposit {
+            trader: "alice".into(),
+            amount: 100_000_000,
+        },
+        Transaction::Deposit {
+            trader: "bob".into(),
+            amount: 50_000_000,
+        },
     ];
 
     let block1 = Block {
@@ -97,17 +110,15 @@ fn test_state_recovery_via_block_replay() {
     original_state.execute(&block1);
 
     // Block 2: Place orders
-    let txs_block2 = vec![
-        Transaction::PlaceOrder {
-            trader: "alice".into(),
-            symbol: "BTC-USDT".into(),
-            side: Side::Bid,
-            price: 5_000_000,
-            size: 10_000_000,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        },
-    ];
+    let txs_block2 = vec![Transaction::PlaceOrder {
+        trader: "alice".into(),
+        symbol: "BTC-USDT".into(),
+        side: Side::Bid,
+        price: 5_000_000,
+        size: 10_000_000,
+        order_type: OrderType::Gtc,
+        reduce_only: false,
+    }];
 
     let block2 = Block {
         view: 2,
@@ -134,7 +145,10 @@ fn test_state_recovery_via_block_replay() {
 
     // Step 4: Verify recovered state matches original
     let recovered_hash = recovered_state.compute_state_hash();
-    assert_eq!(original_hash, recovered_hash, "State hashes should match after recovery");
+    assert_eq!(
+        original_hash, recovered_hash,
+        "State hashes should match after recovery"
+    );
 
     let recovered_alice = recovered_state.account("alice").unwrap();
     let recovered_bob = recovered_state.account("bob").unwrap();
@@ -149,15 +163,19 @@ fn test_mempool_two_phase_commit() {
     let mut state = AppState::new();
 
     // Submit transactions to mempool
-    state.submit_tx(Transaction::Deposit {
-        trader: "alice".into(),
-        amount: 100_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "alice".into(),
+            amount: 100_000_000,
+        })
+        .unwrap();
 
-    state.submit_tx(Transaction::Deposit {
-        trader: "bob".into(),
-        amount: 50_000_000,
-    }).unwrap();
+    state
+        .submit_tx(Transaction::Deposit {
+            trader: "bob".into(),
+            amount: 50_000_000,
+        })
+        .unwrap();
 
     // Mempool should have 2 transactions
     let (b0, b1, b2) = state.mempool_stats();
@@ -183,7 +201,11 @@ fn test_mempool_two_phase_commit() {
 
     // Mempool should be empty after commit
     let (b0, b1, b2) = state.mempool_stats();
-    assert_eq!(b0 + b1 + b2, 0, "Mempool should be empty after block execution");
+    assert_eq!(
+        b0 + b1 + b2,
+        0,
+        "Mempool should be empty after block execution"
+    );
 
     // Verify transactions were applied
     assert!(state.account("alice").is_some());
@@ -200,7 +222,8 @@ fn test_consensus_engine_includes_transactions() {
     app.submit_tx(Transaction::Deposit {
         trader: "alice".into(),
         amount: 100_000_000,
-    }).unwrap();
+    })
+    .unwrap();
 
     let store = MemoryBlockStore::new();
     let mut engine = Engine::new(config, app, store);
@@ -225,6 +248,9 @@ fn test_consensus_engine_includes_transactions() {
 
     // Verify alice got her deposit
     let alice = engine.app().account("alice");
-    assert!(alice.is_some(), "Alice should have an account after block commit");
+    assert!(
+        alice.is_some(),
+        "Alice should have an account after block commit"
+    );
     assert_eq!(alice.unwrap().balance, 100_000_000);
 }

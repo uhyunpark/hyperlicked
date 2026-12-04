@@ -87,11 +87,7 @@ impl IncrementalHasher {
     /// Compute root hash, rehashing only dirty portions
     ///
     /// Returns the state hash for Byzantine detection.
-    pub fn compute_root(
-        &mut self,
-        accounts: &[Account],
-        globals: &GlobalState,
-    ) -> Hash {
+    pub fn compute_root(&mut self, accounts: &[Account], globals: &GlobalState) -> Hash {
         // Return cached if nothing changed
         if let Some(root) = self.cached_root {
             return root;
@@ -338,10 +334,7 @@ mod tests {
     fn test_incremental_hashing() {
         let mut hasher = IncrementalHasher::new();
 
-        let accounts = vec![
-            Account::new("alice"),
-            Account::new("bob"),
-        ];
+        let accounts = vec![Account::new("alice"), Account::new("bob")];
 
         let globals = GlobalState {
             insurance_fund: 1000,

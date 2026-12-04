@@ -7,10 +7,10 @@
 //! - Price: i64 in cents (100 = $1.00)
 //! - Size/Volume: i64 in satoshis (100_000_000 = 1 unit)
 
-use std::collections::{HashMap, HashSet, VecDeque};
-use serde::{Deserialize, Serialize};
-use crate::types::{Price, Size};
 use super::Symbol;
+use crate::types::{Price, Size};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Maximum number of candles to keep per symbol/interval
 const MAX_CANDLES: usize = 10_000;
@@ -168,9 +168,9 @@ impl CandleManager {
     /// Look up a specific candle by (symbol, interval, bucket_timestamp)
     pub fn get_candle(&self, symbol: &str, interval: Interval, timestamp: u64) -> Option<&Candle> {
         let key = (symbol.to_string(), interval);
-        self.candles.get(&key).and_then(|deque| {
-            deque.iter().find(|c| c.time == timestamp)
-        })
+        self.candles
+            .get(&key)
+            .and_then(|deque| deque.iter().find(|c| c.time == timestamp))
     }
 
     /// Bulk load candles from storage (used on startup)
@@ -273,8 +273,14 @@ mod tests {
         assert_eq!(CandleManager::bucket_time(120000, Interval::Min1), 120000);
 
         // 1h interval: 3600000ms buckets
-        assert_eq!(CandleManager::bucket_time(3600000, Interval::Hour1), 3600000);
-        assert_eq!(CandleManager::bucket_time(3600001, Interval::Hour1), 3600000);
+        assert_eq!(
+            CandleManager::bucket_time(3600000, Interval::Hour1),
+            3600000
+        );
+        assert_eq!(
+            CandleManager::bucket_time(3600001, Interval::Hour1),
+            3600000
+        );
     }
 
     #[test]
@@ -304,10 +310,10 @@ mod tests {
 
         let candles = manager.get_candles("BTC-USDT", Interval::Min1, 10);
         assert_eq!(candles.len(), 1);
-        assert_eq!(candles[0].open, 5_000_000);   // First trade
-        assert_eq!(candles[0].high, 5_100_000);   // Highest
-        assert_eq!(candles[0].low, 4_900_000);    // Lowest
-        assert_eq!(candles[0].close, 4_900_000);  // Last trade
+        assert_eq!(candles[0].open, 5_000_000); // First trade
+        assert_eq!(candles[0].high, 5_100_000); // Highest
+        assert_eq!(candles[0].low, 4_900_000); // Lowest
+        assert_eq!(candles[0].close, 4_900_000); // Last trade
         assert_eq!(candles[0].volume, 175_000_000); // Sum
         assert_eq!(candles[0].trades, 3);
     }

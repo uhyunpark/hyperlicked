@@ -3,8 +3,8 @@
 //! Thread-safe state shared between API handlers and consensus.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc, RwLock};
 
 use crate::app::AppState;
@@ -59,7 +59,7 @@ pub enum Event {
         mid_price: i64,
         #[serde(rename = "fundingRate")]
         funding_rate: i64, // 1/1M units
-        premium: i64,      // 1/1M units
+        premium: i64, // 1/1M units
         #[serde(rename = "openInterest")]
         open_interest: i64, // satoshis
         #[serde(rename = "prevDayPrice")]
@@ -95,7 +95,7 @@ pub enum UserEvent {
         symbol: String,
         order_id: String,
         #[serde(skip_serializing_if = "Option::is_none")]
-        cloid: Option<String>,  // Client order ID for correlation
+        cloid: Option<String>, // Client order ID for correlation
         side: String,
         price: i64,
         size: i64,
@@ -108,9 +108,9 @@ pub enum UserEvent {
     OrderUpdate {
         order_id: String,
         symbol: String,
-        status: String,        // "open", "partial", "filled", "cancelled"
-        filled: i64,           // Total filled so far
-        remaining: i64,        // Remaining size
+        status: String, // "open", "partial", "filled", "cancelled"
+        filled: i64,    // Total filled so far
+        remaining: i64, // Remaining size
         timestamp: u64,
     },
     /// Order fully filled or cancelled (for order history streaming)
@@ -120,30 +120,30 @@ pub enum UserEvent {
         symbol: String,
         side: String,
         price: i64,
-        size: i64,             // Original size
-        filled: i64,           // Total filled
-        status: String,        // "filled" or "cancelled"
+        size: i64,      // Original size
+        filled: i64,    // Total filled
+        status: String, // "filled" or "cancelled"
         timestamp: u64,
     },
     /// User's position changed
     #[serde(rename = "positionUpdate")]
     PositionUpdate {
         symbol: String,
-        size: i64,             // New position size (negative = short)
+        size: i64, // New position size (negative = short)
         entry_price: i64,
         mark_price: i64,
         unrealized_pnl: i64,
         liquidation_price: i64,
         margin: i64,
-        leverage: i64,         // Integer leverage (1-100x)
+        leverage: i64, // Integer leverage (1-100x)
         timestamp: u64,
     },
     /// User's account balance changed
     #[serde(rename = "balanceUpdate")]
     BalanceUpdate {
-        balance: i64,          // New total balance (cents)
-        available: i64,        // Available balance
-        locked: i64,           // Locked in positions
+        balance: i64,   // New total balance (cents)
+        available: i64, // Available balance
+        locked: i64,    // Locked in positions
         timestamp: u64,
     },
     /// Trigger order placed
@@ -151,7 +151,7 @@ pub enum UserEvent {
     TriggerOrderPlaced {
         id: String,
         symbol: String,
-        trigger_type: String,  // "sl" or "tp"
+        trigger_type: String, // "sl" or "tp"
         trigger_price: i64,
         size: i64,
         timestamp: u64,
@@ -161,7 +161,7 @@ pub enum UserEvent {
     TriggerOrderTriggered {
         id: String,
         symbol: String,
-        order_id: String,      // Resulting order ID
+        order_id: String, // Resulting order ID
         timestamp: u64,
     },
     /// Trigger order cancelled
@@ -185,7 +185,7 @@ pub enum UserEvent {
     #[serde(rename = "fundingPayment")]
     FundingPayment {
         symbol: String,
-        payment: i64,          // cents: positive = received, negative = paid
+        payment: i64, // cents: positive = received, negative = paid
         position_size: i64,
         funding_rate_bps: i64,
         timestamp: u64,
@@ -225,9 +225,7 @@ impl UserRegistry {
         let address_lower = address.to_lowercase();
 
         let mut subs = self.subscriptions.write().await;
-        subs.entry(address_lower)
-            .or_insert_with(Vec::new)
-            .push(tx);
+        subs.entry(address_lower).or_insert_with(Vec::new).push(tx);
 
         rx
     }
@@ -275,30 +273,38 @@ impl UserRegistry {
         timestamp: u64,
     ) {
         // Notify maker
-        self.send_to_user(maker, UserEvent::UserFill {
-            symbol: symbol.to_string(),
-            order_id: maker_order_id.to_string(),
-            cloid: maker_cloid.map(|s| s.to_string()),
-            side: side.to_string(),
-            price,
-            size,
-            fee: maker_fee,
-            is_maker: true,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            maker,
+            UserEvent::UserFill {
+                symbol: symbol.to_string(),
+                order_id: maker_order_id.to_string(),
+                cloid: maker_cloid.map(|s| s.to_string()),
+                side: side.to_string(),
+                price,
+                size,
+                fee: maker_fee,
+                is_maker: true,
+                timestamp,
+            },
+        )
+        .await;
 
         // Notify taker
-        self.send_to_user(taker, UserEvent::UserFill {
-            symbol: symbol.to_string(),
-            order_id: taker_order_id.to_string(),
-            cloid: taker_cloid.map(|s| s.to_string()),
-            side: if side == "buy" { "sell" } else { "buy" }.to_string(),
-            price,
-            size,
-            fee: taker_fee,
-            is_maker: false,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            taker,
+            UserEvent::UserFill {
+                symbol: symbol.to_string(),
+                order_id: taker_order_id.to_string(),
+                cloid: taker_cloid.map(|s| s.to_string()),
+                side: if side == "buy" { "sell" } else { "buy" }.to_string(),
+                price,
+                size,
+                fee: taker_fee,
+                is_maker: false,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send order update to a user
@@ -312,14 +318,18 @@ impl UserRegistry {
         remaining: i64,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::OrderUpdate {
-            order_id: order_id.to_string(),
-            symbol: symbol.to_string(),
-            status: status.to_string(),
-            filled,
-            remaining,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::OrderUpdate {
+                order_id: order_id.to_string(),
+                symbol: symbol.to_string(),
+                status: status.to_string(),
+                filled,
+                remaining,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send order closed event (for order history streaming)
@@ -332,19 +342,23 @@ impl UserRegistry {
         price: i64,
         size: i64,
         filled: i64,
-        status: &str,  // "filled" or "cancelled"
+        status: &str, // "filled" or "cancelled"
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::OrderClosed {
-            order_id: order_id.to_string(),
-            symbol: symbol.to_string(),
-            side: side.to_string(),
-            price,
-            size,
-            filled,
-            status: status.to_string(),
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::OrderClosed {
+                order_id: order_id.to_string(),
+                symbol: symbol.to_string(),
+                side: side.to_string(),
+                price,
+                size,
+                filled,
+                status: status.to_string(),
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send position update to a user
@@ -361,17 +375,21 @@ impl UserRegistry {
         leverage: i64,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::PositionUpdate {
-            symbol: symbol.to_string(),
-            size,
-            entry_price,
-            mark_price,
-            unrealized_pnl,
-            liquidation_price,
-            margin,
-            leverage,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::PositionUpdate {
+                symbol: symbol.to_string(),
+                size,
+                entry_price,
+                mark_price,
+                unrealized_pnl,
+                liquidation_price,
+                margin,
+                leverage,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send balance update to a user
@@ -383,12 +401,16 @@ impl UserRegistry {
         locked: i64,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::BalanceUpdate {
-            balance,
-            available,
-            locked,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::BalanceUpdate {
+                balance,
+                available,
+                locked,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send ADL event to a user
@@ -402,14 +424,18 @@ impl UserRegistry {
         triggering_liquidation: &str,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::ADL {
-            symbol: symbol.to_string(),
-            size_reduced,
-            close_price,
-            realized_pnl,
-            triggering_liquidation: triggering_liquidation.to_string(),
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::ADL {
+                symbol: symbol.to_string(),
+                size_reduced,
+                close_price,
+                realized_pnl,
+                triggering_liquidation: triggering_liquidation.to_string(),
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send funding payment event to a user
@@ -422,13 +448,17 @@ impl UserRegistry {
         funding_rate_bps: i64,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::FundingPayment {
-            symbol: symbol.to_string(),
-            payment,
-            position_size,
-            funding_rate_bps,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::FundingPayment {
+                symbol: symbol.to_string(),
+                payment,
+                position_size,
+                funding_rate_bps,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send liquidated event to a user
@@ -442,14 +472,18 @@ impl UserRegistry {
         was_long: bool,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::Liquidated {
-            symbol: symbol.to_string(),
-            size,
-            price,
-            pnl,
-            was_long,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::Liquidated {
+                symbol: symbol.to_string(),
+                size,
+                price,
+                pnl,
+                was_long,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send trigger order placed event
@@ -463,14 +497,18 @@ impl UserRegistry {
         size: i64,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::TriggerOrderPlaced {
-            id: id.to_string(),
-            symbol: symbol.to_string(),
-            trigger_type: trigger_type.to_string(),
-            trigger_price,
-            size,
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::TriggerOrderPlaced {
+                id: id.to_string(),
+                symbol: symbol.to_string(),
+                trigger_type: trigger_type.to_string(),
+                trigger_price,
+                size,
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send trigger order triggered event
@@ -482,12 +520,16 @@ impl UserRegistry {
         order_id: &str,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::TriggerOrderTriggered {
-            id: id.to_string(),
-            symbol: symbol.to_string(),
-            order_id: order_id.to_string(),
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::TriggerOrderTriggered {
+                id: id.to_string(),
+                symbol: symbol.to_string(),
+                order_id: order_id.to_string(),
+                timestamp,
+            },
+        )
+        .await;
     }
 
     /// Send trigger order cancelled event
@@ -498,11 +540,15 @@ impl UserRegistry {
         symbol: &str,
         timestamp: u64,
     ) {
-        self.send_to_user(address, UserEvent::TriggerOrderCancelled {
-            id: id.to_string(),
-            symbol: symbol.to_string(),
-            timestamp,
-        }).await;
+        self.send_to_user(
+            address,
+            UserEvent::TriggerOrderCancelled {
+                id: id.to_string(),
+                symbol: symbol.to_string(),
+                timestamp,
+            },
+        )
+        .await;
     }
 }
 

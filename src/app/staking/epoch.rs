@@ -35,11 +35,7 @@ impl StakingState {
     /// 2. Reward distribution
     /// 3. Unstake queue processing
     /// 4. New active set computation
-    pub fn transition_epoch(
-        &mut self,
-        view: u64,
-        timestamp: u64,
-    ) -> EpochTransitionResult {
+    pub fn transition_epoch(&mut self, view: u64, timestamp: u64) -> EpochTransitionResult {
         let new_epoch = self.current_epoch + 1;
         let mut result = EpochTransitionResult {
             epoch: new_epoch,
@@ -316,10 +312,22 @@ mod tests {
 
         // Register some validators
         state
-            .register_validator("v1".into(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "v1".into(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
         state
-            .register_validator("v2".into(), test_node_id(2), test_bls_key(), MIN_SELF_STAKE * 2, 500)
+            .register_validator(
+                "v2".into(),
+                test_node_id(2),
+                test_bls_key(),
+                MIN_SELF_STAKE * 2,
+                500,
+            )
             .unwrap();
 
         // First epoch transition
@@ -340,10 +348,22 @@ mod tests {
         let mut state = StakingState::new();
 
         state
-            .register_validator("v1".into(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "v1".into(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
         state
-            .register_validator("v2".into(), test_node_id(2), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "v2".into(),
+                test_node_id(2),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
 
         // First epoch to make validators active
@@ -372,13 +392,31 @@ mod tests {
 
         // Register validators with different stakes
         state
-            .register_validator("v1".into(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "v1".into(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
         state
-            .register_validator("v2".into(), test_node_id(2), test_bls_key(), MIN_SELF_STAKE * 3, 500)
+            .register_validator(
+                "v2".into(),
+                test_node_id(2),
+                test_bls_key(),
+                MIN_SELF_STAKE * 3,
+                500,
+            )
             .unwrap();
         state
-            .register_validator("v3".into(), test_node_id(3), test_bls_key(), MIN_SELF_STAKE * 2, 500)
+            .register_validator(
+                "v3".into(),
+                test_node_id(3),
+                test_bls_key(),
+                MIN_SELF_STAKE * 2,
+                500,
+            )
             .unwrap();
 
         // First epoch transition

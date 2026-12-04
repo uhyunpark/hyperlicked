@@ -19,8 +19,8 @@
 //! ```
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
@@ -237,7 +237,10 @@ pub enum SyncResult {
     /// Synced via block replay
     SyncedBlocks { from: u64, to: u64 },
     /// Synced via snapshot + blocks
-    SyncedSnapshot { snapshot_height: u64, blocks_to: u64 },
+    SyncedSnapshot {
+        snapshot_height: u64,
+        blocks_to: u64,
+    },
     /// Sync failed (transient error, will retry)
     Failed(String),
     /// State corruption detected (app_hash mismatch after valid QC)
@@ -358,7 +361,14 @@ impl ActiveSyncClient {
 
                         // Perform sync
                         let result = self
-                            .catch_up(&peer, local_height, network_height, &app, &store, &state_corrupted)
+                            .catch_up(
+                                &peer,
+                                local_height,
+                                network_height,
+                                &app,
+                                &store,
+                                &state_corrupted,
+                            )
                             .await;
 
                         match result {
@@ -407,7 +417,9 @@ impl ActiveSyncClient {
     /// Get the highest height from any non-blacklisted peer
     async fn get_network_height(&mut self) -> Result<(String, u64), String> {
         let current_time = Self::current_time_ms();
-        let available_peers = self.reputation.filter_available(&self.config.peers, current_time);
+        let available_peers = self
+            .reputation
+            .filter_available(&self.config.peers, current_time);
 
         if available_peers.is_empty() {
             return Err("No peers available (all blacklisted)".to_string());
@@ -453,22 +465,14 @@ impl ActiveSyncClient {
     }
 
     /// Download blocks from a peer
-    async fn download_blocks(
-        &self,
-        peer: &str,
-        from: u64,
-        to: u64,
-    ) -> Result<Vec<Block>, String> {
+    async fn download_blocks(&self, peer: &str, from: u64, to: u64) -> Result<Vec<Block>, String> {
         let mut all_blocks = Vec::new();
         let mut current_from = from;
 
         while current_from <= to {
             let url = format!(
                 "{}/api/v1/sync/blocks?from={}&to={}&limit={}&includePayload=true",
-                peer,
-                current_from,
-                to,
-                MAX_BLOCKS_PER_REQUEST
+                peer, current_from, to, MAX_BLOCKS_PER_REQUEST
             );
 
             let resp = self
@@ -482,8 +486,7 @@ impl ActiveSyncClient {
                 return Err(format!("HTTP {}", resp.status()));
             }
 
-            let response: PeerBlockRangeResponse =
-                resp.json().await.map_err(|e| e.to_string())?;
+            let response: PeerBlockRangeResponse = resp.json().await.map_err(|e| e.to_string())?;
 
             if response.blocks.is_empty() {
                 break;
@@ -566,15 +569,17 @@ impl ActiveSyncClient {
 
     /// Convert block export to Block type
     fn convert_block_export(&self, export: PeerBlockExport) -> Result<Block, String> {
-        let parent = hex::decode(&export.parent_hash)
-            .map_err(|e| format!("Invalid parent hash: {}", e))?;
+        let parent =
+            hex::decode(&export.parent_hash).map_err(|e| format!("Invalid parent hash: {}", e))?;
         let app_hash =
             hex::decode(&export.app_hash).map_err(|e| format!("Invalid app hash: {}", e))?;
         let proposer =
             hex::decode(&export.proposer).map_err(|e| format!("Invalid proposer: {}", e))?;
 
         let payload = match export.payload {
-            Some(b64) => BASE64.decode(&b64).map_err(|e| format!("Invalid payload: {}", e))?,
+            Some(b64) => BASE64
+                .decode(&b64)
+                .map_err(|e| format!("Invalid payload: {}", e))?,
             None => Vec::new(),
         };
 
@@ -587,7 +592,9 @@ impl ActiveSyncClient {
         Ok(Block {
             view: export.view,
             height: export.height,
-            parent: parent.try_into().map_err(|_| "Invalid parent hash length")?,
+            parent: parent
+                .try_into()
+                .map_err(|_| "Invalid parent hash length")?,
             payload,
             proposer: proposer.try_into().map_err(|_| "Invalid proposer length")?,
             app_hash: app_hash.try_into().map_err(|_| "Invalid app hash length")?,
@@ -696,8 +703,8 @@ impl ActiveSyncClient {
             .map_err(|e| format!("Invalid snapshot data: {}", e))?;
 
         // Deserialize snapshot
-        let snapshot: AppSnapshot =
-            serde_json::from_slice(&snapshot_bytes).map_err(|e| format!("Invalid snapshot: {}", e))?;
+        let snapshot: AppSnapshot = serde_json::from_slice(&snapshot_bytes)
+            .map_err(|e| format!("Invalid snapshot: {}", e))?;
 
         Ok((export.metadata.height, snapshot))
     }
@@ -722,8 +729,15 @@ impl ActiveSyncClient {
         }
 
         // Otherwise, just replay blocks
-        self.catch_up_blocks(peer, local_height + 1, network_height, app, store, state_corrupted)
-            .await
+        self.catch_up_blocks(
+            peer,
+            local_height + 1,
+            network_height,
+            app,
+            store,
+            state_corrupted,
+        )
+        .await
     }
 
     /// Catch up by downloading and replaying blocks
@@ -869,7 +883,14 @@ impl ActiveSyncClient {
         // Now replay blocks from snapshot to current
         if snapshot_height < network_height {
             let result = self
-                .catch_up_blocks(peer, snapshot_height + 1, network_height, app, store, state_corrupted)
+                .catch_up_blocks(
+                    peer,
+                    snapshot_height + 1,
+                    network_height,
+                    app,
+                    store,
+                    state_corrupted,
+                )
                 .await;
 
             match result {
@@ -920,8 +941,15 @@ impl ActiveSyncClient {
         match self.get_network_height().await {
             Ok((peer, network_height)) => {
                 if network_height > local_height {
-                    self.catch_up(&peer, local_height, network_height, app, store, state_corrupted)
-                        .await
+                    self.catch_up(
+                        &peer,
+                        local_height,
+                        network_height,
+                        app,
+                        store,
+                        state_corrupted,
+                    )
+                    .await
                 } else {
                     SyncResult::AlreadySynced
                 }

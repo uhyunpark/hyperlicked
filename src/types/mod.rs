@@ -150,7 +150,10 @@ mod tests {
     #[test]
     fn test_single_node_has_bls_keys() {
         let cfg = ConsensusConfig::single_node();
-        assert!(cfg.bls_enabled(), "single_node config should have BLS enabled");
+        assert!(
+            cfg.bls_enabled(),
+            "single_node config should have BLS enabled"
+        );
         assert!(cfg.bls_secret_key().is_some(), "should have BLS secret key");
         assert_eq!(cfg.bls_pubkeys.len(), 1, "should have one BLS pubkey");
     }

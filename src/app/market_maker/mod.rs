@@ -23,7 +23,7 @@ pub mod types;
 
 pub use account::MakerAccount;
 pub use config::{Intensity, MarketMakerConfig};
-pub use strategy::{Strategy, create_strategy};
+pub use strategy::{create_strategy, Strategy};
 pub use types::{MarketMakerAction, MarketSnapshot, StrategyType};
 
 use std::collections::VecDeque;

@@ -482,25 +482,40 @@ mod tests {
         let mut mempool = Mempool::new(100);
 
         // Add transactions out of order
-        mempool.add(Transaction::PlaceOrder {
-            trader: "alice".into(),
-            symbol: "BTC-USDT".into(),
-            side: Side::Bid,
-            price: 50000,
-            size: 100,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        }, 1).unwrap();
+        mempool
+            .add(
+                Transaction::PlaceOrder {
+                    trader: "alice".into(),
+                    symbol: "BTC-USDT".into(),
+                    side: Side::Bid,
+                    price: 50000,
+                    size: 100,
+                    order_type: OrderType::Gtc,
+                    reduce_only: false,
+                },
+                1,
+            )
+            .unwrap();
 
-        mempool.add(Transaction::CancelOrder {
-            trader: "bob".into(),
-            order_id: "order1".into(),
-        }, 2).unwrap();
+        mempool
+            .add(
+                Transaction::CancelOrder {
+                    trader: "bob".into(),
+                    order_id: "order1".into(),
+                },
+                2,
+            )
+            .unwrap();
 
-        mempool.add(Transaction::Deposit {
-            trader: "charlie".into(),
-            amount: 10000,
-        }, 3).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "charlie".into(),
+                    amount: 10000,
+                },
+                3,
+            )
+            .unwrap();
 
         // Should come out in bucket order
         let block = mempool.prepare_block(10);
@@ -516,25 +531,35 @@ mod tests {
         let mut mempool = Mempool::new(100);
 
         // Add two orders
-        mempool.add(Transaction::PlaceOrder {
-            trader: "alice".into(),
-            symbol: "BTC-USDT".into(),
-            side: Side::Bid,
-            price: 50000,
-            size: 100,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        }, 1).unwrap();
+        mempool
+            .add(
+                Transaction::PlaceOrder {
+                    trader: "alice".into(),
+                    symbol: "BTC-USDT".into(),
+                    side: Side::Bid,
+                    price: 50000,
+                    size: 100,
+                    order_type: OrderType::Gtc,
+                    reduce_only: false,
+                },
+                1,
+            )
+            .unwrap();
 
-        mempool.add(Transaction::PlaceOrder {
-            trader: "bob".into(),
-            symbol: "BTC-USDT".into(),
-            side: Side::Ask,
-            price: 51000,
-            size: 100,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        }, 2).unwrap();
+        mempool
+            .add(
+                Transaction::PlaceOrder {
+                    trader: "bob".into(),
+                    symbol: "BTC-USDT".into(),
+                    side: Side::Ask,
+                    price: 51000,
+                    size: 100,
+                    order_type: OrderType::Gtc,
+                    reduce_only: false,
+                },
+                2,
+            )
+            .unwrap();
 
         let block = mempool.prepare_block(10);
 
@@ -550,16 +575,24 @@ mod tests {
     fn test_bucket_full() {
         let mut mempool = Mempool::new(1);
 
-        mempool.add(Transaction::Deposit {
-            trader: "alice".into(),
-            amount: 100,
-        }, 1).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "alice".into(),
+                    amount: 100,
+                },
+                1,
+            )
+            .unwrap();
 
         // Should fail - bucket full
-        let result = mempool.add(Transaction::Deposit {
-            trader: "bob".into(),
-            amount: 200,
-        }, 2);
+        let result = mempool.add(
+            Transaction::Deposit {
+                trader: "bob".into(),
+                amount: 200,
+            },
+            2,
+        );
 
         assert!(matches!(result, Err(MempoolError::BucketFull)));
     }
@@ -569,10 +602,15 @@ mod tests {
         let mut mempool = Mempool::new(100);
 
         for i in 0..10 {
-            mempool.add(Transaction::Deposit {
-                trader: format!("trader{}", i),
-                amount: 100,
-            }, i as u64).unwrap();
+            mempool
+                .add(
+                    Transaction::Deposit {
+                        trader: format!("trader{}", i),
+                        amount: 100,
+                    },
+                    i as u64,
+                )
+                .unwrap();
         }
 
         // Only get 3
@@ -590,24 +628,37 @@ mod tests {
 
         // Add 3 txs from alice - should work
         for i in 0..3 {
-            mempool.add(Transaction::Deposit {
-                trader: "alice".into(),
-                amount: 100 + i,
-            }, i as u64).unwrap();
+            mempool
+                .add(
+                    Transaction::Deposit {
+                        trader: "alice".into(),
+                        amount: 100 + i,
+                    },
+                    i as u64,
+                )
+                .unwrap();
         }
 
         // 4th tx from alice should fail
-        let result = mempool.add(Transaction::Deposit {
-            trader: "alice".into(),
-            amount: 200,
-        }, 4);
+        let result = mempool.add(
+            Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 200,
+            },
+            4,
+        );
         assert!(matches!(result, Err(MempoolError::AddressLimitReached)));
 
         // But bob can still add
-        mempool.add(Transaction::Deposit {
-            trader: "bob".into(),
-            amount: 100,
-        }, 5).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "bob".into(),
+                    amount: 100,
+                },
+                5,
+            )
+            .unwrap();
     }
 
     #[test]
@@ -617,10 +668,15 @@ mod tests {
         // Add 3 txs from alice
         let mut hashes = Vec::new();
         for i in 0..3 {
-            let hash = mempool.add(Transaction::Deposit {
-                trader: "alice".into(),
-                amount: 100 + i,
-            }, i as u64).unwrap();
+            let hash = mempool
+                .add(
+                    Transaction::Deposit {
+                        trader: "alice".into(),
+                        amount: 100 + i,
+                    },
+                    i as u64,
+                )
+                .unwrap();
             hashes.push(hash);
         }
 
@@ -644,16 +700,26 @@ mod tests {
         let mut mempool = Mempool::with_config(100, 100, 1000);
 
         // Add old tx (timestamp 0)
-        mempool.add(Transaction::Deposit {
-            trader: "alice".into(),
-            amount: 100,
-        }, 0).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "alice".into(),
+                    amount: 100,
+                },
+                0,
+            )
+            .unwrap();
 
         // Add recent tx (timestamp 900)
-        mempool.add(Transaction::Deposit {
-            trader: "bob".into(),
-            amount: 200,
-        }, 900).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "bob".into(),
+                    amount: 200,
+                },
+                900,
+            )
+            .unwrap();
 
         assert_eq!(mempool.len(), 2);
 
@@ -675,10 +741,15 @@ mod tests {
         // Max age: 0 = disabled
         let mut mempool = Mempool::with_config(100, 100, 0);
 
-        mempool.add(Transaction::Deposit {
-            trader: "alice".into(),
-            amount: 100,
-        }, 0).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "alice".into(),
+                    amount: 100,
+                },
+                0,
+            )
+            .unwrap();
 
         // Should not prune even at very high time
         let pruned = mempool.prune_stale(1_000_000_000);
@@ -692,10 +763,15 @@ mod tests {
 
         // Add 5 txs from alice
         for i in 0..5 {
-            mempool.add(Transaction::Deposit {
-                trader: "alice".into(),
-                amount: 100 + i,
-            }, i as u64).unwrap();
+            mempool
+                .add(
+                    Transaction::Deposit {
+                        trader: "alice".into(),
+                        amount: 100 + i,
+                    },
+                    i as u64,
+                )
+                .unwrap();
         }
 
         assert_eq!(mempool.per_address_count.get("alice"), Some(&5));
@@ -718,17 +794,25 @@ mod tests {
 
         // Fill to address limit
         for i in 0..3 {
-            mempool.add(Transaction::Deposit {
-                trader: "alice".into(),
-                amount: 100 + i,
-            }, i as u64).unwrap();
+            mempool
+                .add(
+                    Transaction::Deposit {
+                        trader: "alice".into(),
+                        amount: 100 + i,
+                    },
+                    i as u64,
+                )
+                .unwrap();
         }
 
         // Should be at limit
-        let result = mempool.add(Transaction::Deposit {
-            trader: "alice".into(),
-            amount: 999,
-        }, 10);
+        let result = mempool.add(
+            Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 999,
+            },
+            10,
+        );
         assert!(matches!(result, Err(MempoolError::AddressLimitReached)));
 
         // Drain all via prepare_block
@@ -736,10 +820,15 @@ mod tests {
         assert_eq!(block.len(), 3);
 
         // Should be able to submit again
-        mempool.add(Transaction::Deposit {
-            trader: "alice".into(),
-            amount: 200,
-        }, 11).unwrap();
+        mempool
+            .add(
+                Transaction::Deposit {
+                    trader: "alice".into(),
+                    amount: 200,
+                },
+                11,
+            )
+            .unwrap();
         assert_eq!(mempool.per_address_count.get("alice"), Some(&1));
     }
 
@@ -748,10 +837,15 @@ mod tests {
         let mut mempool = Mempool::with_config(100, 10, 0);
 
         for i in 0..4 {
-            mempool.add(Transaction::Deposit {
-                trader: "alice".into(),
-                amount: 100 + i,
-            }, i as u64).unwrap();
+            mempool
+                .add(
+                    Transaction::Deposit {
+                        trader: "alice".into(),
+                        amount: 100 + i,
+                    },
+                    i as u64,
+                )
+                .unwrap();
         }
 
         assert_eq!(mempool.per_address_count.get("alice"), Some(&4));

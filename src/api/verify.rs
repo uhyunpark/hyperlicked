@@ -112,7 +112,14 @@ pub fn verify_order(
 
     // Verify based on mode (direct or agent)
     if tx.agent_mode.unwrap_or(false) {
-        verify_agent_order_sig(&order_eip712, &signature, delegation, eip712, agent_signer, block_timestamp_ms)?;
+        verify_agent_order_sig(
+            &order_eip712,
+            &signature,
+            delegation,
+            eip712,
+            agent_signer,
+            block_timestamp_ms,
+        )?;
     } else {
         // Skip verification in dev mode if configured
         if !Config::global().skip_signature_verification {
@@ -127,7 +134,10 @@ pub fn verify_order(
 
     // Parse numeric fields
     let price: i64 = order.price.parse().map_err(|_| VerifyError::InvalidPrice)?;
-    let size: i64 = order.qty.parse().map_err(|_| VerifyError::InvalidQuantity)?;
+    let size: i64 = order
+        .qty
+        .parse()
+        .map_err(|_| VerifyError::InvalidQuantity)?;
     let nonce: u64 = order.nonce.parse().map_err(|_| VerifyError::InvalidNonce)?;
 
     Ok(VerifiedOrder {
@@ -154,7 +164,10 @@ pub fn verify_cancel(
     let signature = hex::decode(sig_hex).map_err(|_| VerifyError::InvalidSignature)?;
 
     // Parse owner address
-    let owner: Address = cancel.owner.parse().map_err(|_| VerifyError::InvalidOwner)?;
+    let owner: Address = cancel
+        .owner
+        .parse()
+        .map_err(|_| VerifyError::InvalidOwner)?;
 
     // Build CancelEIP712
     let cancel_eip712 = CancelEIP712 {
@@ -174,7 +187,10 @@ pub fn verify_cancel(
         }
     }
 
-    let nonce: u64 = cancel.nonce.parse().map_err(|_| VerifyError::InvalidNonce)?;
+    let nonce: u64 = cancel
+        .nonce
+        .parse()
+        .map_err(|_| VerifyError::InvalidNonce)?;
 
     Ok(VerifiedCancel {
         owner,
@@ -213,7 +229,10 @@ pub fn verify_trigger_order(
     let signature = hex::decode(sig_hex).map_err(|_| VerifyError::InvalidSignature)?;
 
     // Parse owner address
-    let owner: Address = trigger.owner.parse().map_err(|_| VerifyError::InvalidOwner)?;
+    let owner: Address = trigger
+        .owner
+        .parse()
+        .map_err(|_| VerifyError::InvalidOwner)?;
 
     // Build TriggerOrderEIP712 for verification
     let trigger_eip712 = TriggerOrderEIP712 {
@@ -221,19 +240,22 @@ pub fn verify_trigger_order(
         trigger_type: trigger.trigger_type,
         trigger_price: U256::from_str_radix(&trigger.trigger_price, 10)
             .map_err(|_| VerifyError::InvalidTriggerPrice)?,
-        size: U256::from_str_radix(&trigger.size, 10)
-            .map_err(|_| VerifyError::InvalidSize)?,
+        size: U256::from_str_radix(&trigger.size, 10).map_err(|_| VerifyError::InvalidSize)?,
         limit_price: U256::from_str_radix(&trigger.limit_price, 10)
             .map_err(|_| VerifyError::InvalidPrice)?,
-        nonce: U256::from_str_radix(&trigger.nonce, 10)
-            .map_err(|_| VerifyError::InvalidNonce)?,
+        nonce: U256::from_str_radix(&trigger.nonce, 10).map_err(|_| VerifyError::InvalidNonce)?,
         owner,
     };
 
     // Verify based on mode (direct or agent)
     if req.agent_mode.unwrap_or(false) {
         verify_agent_trigger_order_sig(
-            &trigger_eip712, &signature, delegation, eip712, agent_signer, block_timestamp_ms,
+            &trigger_eip712,
+            &signature,
+            delegation,
+            eip712,
+            agent_signer,
+            block_timestamp_ms,
         )?;
     } else if !Config::global().skip_signature_verification {
         let valid = eip712
@@ -245,11 +267,24 @@ pub fn verify_trigger_order(
     }
 
     // Parse numeric fields
-    let trigger_price: i64 = trigger.trigger_price.parse().map_err(|_| VerifyError::InvalidTriggerPrice)?;
+    let trigger_price: i64 = trigger
+        .trigger_price
+        .parse()
+        .map_err(|_| VerifyError::InvalidTriggerPrice)?;
     let size: i64 = trigger.size.parse().map_err(|_| VerifyError::InvalidSize)?;
-    let limit_price_raw: i64 = trigger.limit_price.parse().map_err(|_| VerifyError::InvalidPrice)?;
-    let limit_price = if limit_price_raw == 0 { None } else { Some(limit_price_raw) };
-    let nonce: u64 = trigger.nonce.parse().map_err(|_| VerifyError::InvalidNonce)?;
+    let limit_price_raw: i64 = trigger
+        .limit_price
+        .parse()
+        .map_err(|_| VerifyError::InvalidPrice)?;
+    let limit_price = if limit_price_raw == 0 {
+        None
+    } else {
+        Some(limit_price_raw)
+    };
+    let nonce: u64 = trigger
+        .nonce
+        .parse()
+        .map_err(|_| VerifyError::InvalidNonce)?;
 
     Ok(VerifiedTriggerOrder {
         owner,
@@ -275,7 +310,10 @@ pub fn verify_cancel_trigger_order(
     let signature = hex::decode(sig_hex).map_err(|_| VerifyError::InvalidSignature)?;
 
     // Parse owner address
-    let owner: Address = cancel.owner.parse().map_err(|_| VerifyError::InvalidOwner)?;
+    let owner: Address = cancel
+        .owner
+        .parse()
+        .map_err(|_| VerifyError::InvalidOwner)?;
 
     // Build CancelTriggerOrderEIP712 — use trigger_order_id if present, else cloid
     let id_for_signing = cancel.trigger_order_id.clone().unwrap_or_default();
@@ -298,7 +336,10 @@ pub fn verify_cancel_trigger_order(
         }
     }
 
-    let nonce: u64 = cancel.nonce.parse().map_err(|_| VerifyError::InvalidNonce)?;
+    let nonce: u64 = cancel
+        .nonce
+        .parse()
+        .map_err(|_| VerifyError::InvalidNonce)?;
 
     Ok(VerifiedCancelTriggerOrder {
         owner,
@@ -346,7 +387,9 @@ fn verify_agent_trigger_order_sig(
         .verify_delegation(&stored.delegation, &stored.signature)
         .map_err(|e| VerifyError::AgentError(e.to_string()))?;
     if !valid {
-        return Err(VerifyError::AgentError("invalid delegation signature".to_string()));
+        return Err(VerifyError::AgentError(
+            "invalid delegation signature".to_string(),
+        ));
     }
 
     // Verify trigger order owner matches delegation wallet
@@ -399,8 +442,7 @@ pub fn verify_add_market(
             .map_err(|_| VerifyError::InvalidPrice)?,
         initial_mark_price: U256::from_str_radix(&req.initial_mark_price, 10)
             .map_err(|_| VerifyError::InvalidPrice)?,
-        nonce: U256::from_str_radix(&req.nonce, 10)
-            .map_err(|_| VerifyError::InvalidNonce)?,
+        nonce: U256::from_str_radix(&req.nonce, 10).map_err(|_| VerifyError::InvalidNonce)?,
         owner,
     };
 
@@ -415,12 +457,35 @@ pub fn verify_add_market(
     }
 
     // Parse numeric fields
-    let tick_size: i64 = req.config.tick_size.parse().map_err(|_| VerifyError::InvalidPrice)?;
-    let lot_size: i64 = req.config.lot_size.parse().map_err(|_| VerifyError::InvalidSize)?;
-    let min_notional: i64 = req.config.min_notional.parse().map_err(|_| VerifyError::InvalidPrice)?;
-    let maker_fee: i64 = req.config.maker_fee.parse().map_err(|_| VerifyError::InvalidPrice)?;
-    let taker_fee: i64 = req.config.taker_fee.parse().map_err(|_| VerifyError::InvalidPrice)?;
-    let initial_mark_price: i64 = req.initial_mark_price.parse().map_err(|_| VerifyError::InvalidPrice)?;
+    let tick_size: i64 = req
+        .config
+        .tick_size
+        .parse()
+        .map_err(|_| VerifyError::InvalidPrice)?;
+    let lot_size: i64 = req
+        .config
+        .lot_size
+        .parse()
+        .map_err(|_| VerifyError::InvalidSize)?;
+    let min_notional: i64 = req
+        .config
+        .min_notional
+        .parse()
+        .map_err(|_| VerifyError::InvalidPrice)?;
+    let maker_fee: i64 = req
+        .config
+        .maker_fee
+        .parse()
+        .map_err(|_| VerifyError::InvalidPrice)?;
+    let taker_fee: i64 = req
+        .config
+        .taker_fee
+        .parse()
+        .map_err(|_| VerifyError::InvalidPrice)?;
+    let initial_mark_price: i64 = req
+        .initial_mark_price
+        .parse()
+        .map_err(|_| VerifyError::InvalidPrice)?;
 
     Ok(VerifiedAddMarket {
         owner,

@@ -23,8 +23,8 @@ use hyperlicked::crypto::bls::BlsSecretKey;
 use hyperlicked::network::{MockNetwork, Network, SyncClient, SyncHandler};
 use hyperlicked::storage::{ConsensusState, PersistentStore, RocksDbStore};
 use hyperlicked::types::{
-    hash_short, Block, Certificate, ConsensusConfig, Hash, Message, Prepare, Propose,
-    SyncRequest, Vote, View,
+    hash_short, Block, Certificate, ConsensusConfig, Hash, Message, Prepare, Propose, SyncRequest,
+    View, Vote,
 };
 
 // =============================================================================
@@ -263,7 +263,12 @@ impl TestNode {
             self.safety.update_high_qc(justify);
         }
 
-        Some(Vote::new(view, block.hash(), local_app_hash, self.config.node_id))
+        Some(Vote::new(
+            view,
+            block.hash(),
+            local_app_hash,
+            self.config.node_id,
+        ))
     }
 
     fn process_prepare(&mut self, prepare: Prepare) {
@@ -377,7 +382,10 @@ fn create_bls_configs(node_ids: &[[u8; 32]]) -> Vec<ConsensusConfig> {
         })
         .collect();
 
-    let pubkeys: Vec<Vec<u8>> = keys.iter().map(|k| k.public_key().to_bytes().to_vec()).collect();
+    let pubkeys: Vec<Vec<u8>> = keys
+        .iter()
+        .map(|k| k.public_key().to_bytes().to_vec())
+        .collect();
 
     node_ids
         .iter()
@@ -451,7 +459,9 @@ async fn test_locked_qc_updates_on_qc_chain() {
             assert!(
                 locked_view < high_view,
                 "Node {}: locked_qc view ({}) should be less than high_qc view ({})",
-                i, locked_view, high_view
+                i,
+                locked_view,
+                high_view
             );
         }
     }
@@ -593,8 +603,14 @@ async fn test_voted_views_persistence_prevents_double_vote() {
     );
 
     // Should also reject view 6 and 7
-    let block_v6 = Block { view: 6, ..block_v5.clone() };
-    let block_v7 = Block { view: 7, ..block_v5.clone() };
+    let block_v6 = Block {
+        view: 6,
+        ..block_v5.clone()
+    };
+    let block_v7 = Block {
+        view: 7,
+        ..block_v5.clone()
+    };
 
     assert!(
         recovered_safety.safe_to_vote(&block_v6, [0u8; 32]).is_err(),
@@ -606,7 +622,10 @@ async fn test_voted_views_persistence_prevents_double_vote() {
     );
 
     // But should allow voting in a new view
-    let block_v8 = Block { view: 8, ..block_v5.clone() };
+    let block_v8 = Block {
+        view: 8,
+        ..block_v5.clone()
+    };
     assert!(
         recovered_safety.safe_to_vote(&block_v8, [0u8; 32]).is_ok(),
         "Should allow vote in new view 8"
@@ -663,11 +682,7 @@ async fn test_full_consensus_state_recovery() {
     assert_eq!(loaded.committed_height, 5);
 
     // Recover Safety and verify
-    let safety = Safety::with_state(
-        loaded.high_qc,
-        loaded.locked_qc,
-        &loaded.voted_views,
-    );
+    let safety = Safety::with_state(loaded.high_qc, loaded.locked_qc, &loaded.voted_views);
 
     assert_eq!(safety.high_qc().map(|q| q.view), Some(10));
     assert_eq!(safety.locked_qc().map(|q| q.view), Some(9));
@@ -743,7 +758,10 @@ async fn test_duplicate_timeout_rejected() {
 
     // Try to add same timeout again
     let result2 = collector.add(timeout1);
-    assert!(result2.is_err(), "Should reject duplicate timeout from same sender");
+    assert!(
+        result2.is_err(),
+        "Should reject duplicate timeout from same sender"
+    );
 
     println!("Duplicate timeout rejection test passed!");
 }
@@ -806,7 +824,11 @@ async fn test_sync_handler_responds_to_requests() {
         let block = Block {
             view: i * 2,
             height: i,
-            parent: if i == 0 { [0u8; 32] } else { [(i - 1) as u8; 32] },
+            parent: if i == 0 {
+                [0u8; 32]
+            } else {
+                [(i - 1) as u8; 32]
+            },
             payload: vec![],
             proposer: [1u8; 32],
             app_hash: [i as u8; 32],
@@ -832,7 +854,10 @@ async fn test_sync_handler_responds_to_requests() {
     assert_eq!(response.request_id, 1);
     assert_eq!(response.peer_height, 4);
     // Should return blocks 2, 3, 4
-    assert!(response.blocks.len() >= 1, "Should return at least one block");
+    assert!(
+        response.blocks.len() >= 1,
+        "Should return at least one block"
+    );
 
     println!(
         "SyncHandler returned {} blocks, peer_height={}",
@@ -872,7 +897,10 @@ async fn test_sync_client_progress_tracking() {
         peer_height: 150,
         has_more: false,
     };
-    assert!(!client.needs_more(&response_done), "Should not need more when caught up");
+    assert!(
+        !client.needs_more(&response_done),
+        "Should not need more when caught up"
+    );
 
     let response_more = hyperlicked::types::SyncResponse {
         request_id: 0,
@@ -880,7 +908,10 @@ async fn test_sync_client_progress_tracking() {
         peer_height: 200,
         has_more: false,
     };
-    assert!(client.needs_more(&response_more), "Should need more when behind peer");
+    assert!(
+        client.needs_more(&response_more),
+        "Should need more when behind peer"
+    );
 
     println!("SyncClient progress tracking test passed!");
 }
@@ -941,7 +972,10 @@ async fn test_late_node_catches_up_via_sync() {
     // Check if we need more
     if client.needs_more(&response) {
         let request2 = client.create_sync_request();
-        println!("Need more blocks, requesting from height {}", request2.from_height);
+        println!(
+            "Need more blocks, requesting from height {}",
+            request2.from_height
+        );
     }
 
     println!("Late node catchup test passed!");
@@ -983,7 +1017,10 @@ async fn test_full_consensus_with_all_gaps() {
     {
         let node0 = nodes[0].lock().await;
         let voted = node0.safety.voted_views();
-        assert!(!voted.is_empty(), "Gap 2 failed: Should have recorded votes");
+        assert!(
+            !voted.is_empty(),
+            "Gap 2 failed: Should have recorded votes"
+        );
         println!("Node 0 voted in {} views", voted.len());
     }
 

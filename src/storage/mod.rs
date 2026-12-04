@@ -79,7 +79,10 @@ pub trait PersistentStore: BlockStore {
     fn save_snapshot(&self, height: u64, snapshot: &AppSnapshot) -> anyhow::Result<()>;
 
     /// Load latest snapshot at or before given height
-    fn load_latest_snapshot(&self, before_height: u64) -> anyhow::Result<Option<(u64, AppSnapshot)>>;
+    fn load_latest_snapshot(
+        &self,
+        before_height: u64,
+    ) -> anyhow::Result<Option<(u64, AppSnapshot)>>;
 
     /// Get all committed blocks from height (inclusive) for replay
     fn blocks_from_height(&self, from_height: u64) -> anyhow::Result<Vec<Block>>;
@@ -91,5 +94,10 @@ pub trait PersistentStore: BlockStore {
     fn save_candles_batch(&self, entries: &[(Vec<u8>, Vec<u8>)]) -> anyhow::Result<()>;
 
     /// Load candles for a (symbol, interval) pair
-    fn load_candles(&self, symbol: &str, interval_str: &str, limit: usize) -> anyhow::Result<Vec<Candle>>;
+    fn load_candles(
+        &self,
+        symbol: &str,
+        interval_str: &str,
+        limit: usize,
+    ) -> anyhow::Result<Vec<Candle>>;
 }

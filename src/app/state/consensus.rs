@@ -7,12 +7,8 @@ use std::collections::HashMap;
 use sha2::{Digest, Sha256};
 
 use crate::app::{
-    accounts::AccountManager,
-    candles::CandleManager,
-    mempool::Mempool,
-    orderbook::OrderBook,
-    staking::StakingState,
-    MarketConfig, Symbol,
+    accounts::AccountManager, candles::CandleManager, mempool::Mempool, orderbook::OrderBook,
+    staking::StakingState, MarketConfig, Symbol,
 };
 use crate::consensus::AppHook;
 use crate::types::{Block, Hash, Price};
@@ -34,16 +30,24 @@ impl AppState {
         // Build global state snapshot
         let globals = GlobalState {
             insurance_fund: self.insurance_fund,
-            funding_rates: self.current_funding_rates.iter()
+            funding_rates: self
+                .current_funding_rates
+                .iter()
                 .map(|(k, v)| (k.clone(), *v))
                 .collect(),
-            last_funding_times: self.last_funding_times.iter()
+            last_funding_times: self
+                .last_funding_times
+                .iter()
                 .map(|(k, v)| (k.clone(), *v))
                 .collect(),
-            mark_prices: self.mark_prices.iter()
+            mark_prices: self
+                .mark_prices
+                .iter()
                 .map(|(k, v)| (k.clone(), *v))
                 .collect(),
-            orderbook_state: self.orderbooks.iter()
+            orderbook_state: self
+                .orderbooks
+                .iter()
                 .map(|(symbol, book)| OrderbookSnapshot {
                     symbol: symbol.clone(),
                     best_bid: book.best_bid().unwrap_or(0),
@@ -302,7 +306,11 @@ impl AppState {
                 .map(|(k, v)| (k.clone(), v.iter().copied().collect()))
                 .collect(),
             trigger_seq: self.trigger_seq,
-            mark_price_ema: self.mark_price_ema.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            mark_price_ema: self
+                .mark_price_ema
+                .iter()
+                .map(|(k, v)| (k.clone(), *v))
+                .collect(),
         }
     }
 
@@ -315,7 +323,8 @@ impl AppState {
 
         // Extract fields from snapshot (consuming it)
         let mark_prices = snapshot.mark_prices_map();
-        let mark_price_ema: HashMap<Symbol, Price> = snapshot.mark_price_ema.iter().cloned().collect();
+        let mark_price_ema: HashMap<Symbol, Price> =
+            snapshot.mark_price_ema.iter().cloned().collect();
         let timestamp = snapshot.timestamp;
         let insurance_fund = snapshot.insurance_fund;
         let funding_rates = snapshot.funding_rates_map();
@@ -540,8 +549,8 @@ impl AppHook for AppState {
         let (txs, tx_hashes): (Vec<crate::app::Transaction>, Vec<crate::types::Hash>) =
             if !block.payload.is_empty() {
                 // Deserialize transactions from block payload (multi-node mode)
-                let txs: Vec<crate::app::Transaction> =
-                    bincode::deserialize(&block.payload).unwrap_or_else(|e| {
+                let txs: Vec<crate::app::Transaction> = bincode::deserialize(&block.payload)
+                    .unwrap_or_else(|e| {
                         tracing::warn!(error = %e, "Failed to deserialize payload, using mempool");
                         self.mempool.prepare_block(1000)
                     });
@@ -678,14 +687,16 @@ impl AppState {
 
                 // Positive remaining balance still goes to insurance fund
                 if liq.insurance_fund_delta > 0 {
-                    self.insurance_fund = self.insurance_fund.saturating_add(liq.insurance_fund_delta);
+                    self.insurance_fund =
+                        self.insurance_fund.saturating_add(liq.insurance_fund_delta);
                 }
             } else {
                 // No position loss - handle insurance_fund_delta
                 // Positive = remaining balance goes to insurance fund
                 // Negative = should not happen in profit case, but handle defensively
                 if liq.insurance_fund_delta != 0 {
-                    self.insurance_fund = self.insurance_fund.saturating_add(liq.insurance_fund_delta);
+                    self.insurance_fund =
+                        self.insurance_fund.saturating_add(liq.insurance_fund_delta);
                 }
                 // Profit from position also goes to insurance fund
                 if liq.pnl > 0 {
@@ -709,7 +720,8 @@ impl AppState {
         }
 
         // CRITICAL-5: Warn when fund drops below warning threshold
-        if self.insurance_fund < super::INSURANCE_FUND_WARNING_THRESHOLD && self.insurance_fund > 0 {
+        if self.insurance_fund < super::INSURANCE_FUND_WARNING_THRESHOLD && self.insurance_fund > 0
+        {
             tracing::warn!(
                 fund = self.insurance_fund,
                 threshold = super::INSURANCE_FUND_WARNING_THRESHOLD,
@@ -822,7 +834,7 @@ mod tests {
                 trader: "alice".into(),
                 symbol: "BTC-USDT".into(),
                 side: Side::Bid,
-                price: 5_000_000, // $50,000
+                price: 5_000_000,  // $50,000
                 size: 100_000_000, // 1 BTC
                 order_type: OrderType::Gtc,
                 reduce_only: false,
@@ -911,30 +923,60 @@ mod tests {
         let mut state = AppState::new();
 
         // Deposit for both traders
-        state.execute_tx(Transaction::Deposit { trader: "alice".into(), amount: 100_000_000 }).unwrap();
-        state.execute_tx(Transaction::Deposit { trader: "bob".into(), amount: 100_000_000 }).unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 100_000_000,
+            })
+            .unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "bob".into(),
+                amount: 100_000_000,
+            })
+            .unwrap();
 
         // Initial mark price is $50,000 (5_000_000 cents)
         let initial = state.mark_price("BTC-USDT").unwrap();
         assert_eq!(initial, 5_000_000);
 
         // Trade at $60,000 - with 1% EMA, mark should move only ~1% toward $60k
-        state.execute_tx(Transaction::PlaceOrder {
-            trader: "alice".into(), symbol: "BTC-USDT".into(),
-            side: Side::Bid, price: 6_000_000, size: 100_000_000,
-            order_type: OrderType::Gtc, reduce_only: false,
-        }).unwrap();
-        state.execute_tx(Transaction::PlaceOrder {
-            trader: "bob".into(), symbol: "BTC-USDT".into(),
-            side: Side::Ask, price: 6_000_000, size: 100_000_000,
-            order_type: OrderType::Gtc, reduce_only: false,
-        }).unwrap();
+        state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "alice".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Bid,
+                price: 6_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
+        state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "bob".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Ask,
+                price: 6_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
 
         let mark = state.mark_price("BTC-USDT").unwrap();
         // EMA with 1% alpha: new = 0.01 * 6_000_000 + 0.99 * 5_000_000 = 5_010_000
         // Mark should be close to 5_010_000 (or blended with oracle)
-        assert!(mark < 5_500_000, "EMA should dampen sudden price moves, got {}", mark);
-        assert!(mark > 4_500_000, "Mark should still move toward trade price, got {}", mark);
+        assert!(
+            mark < 5_500_000,
+            "EMA should dampen sudden price moves, got {}",
+            mark
+        );
+        assert!(
+            mark > 4_500_000,
+            "Mark should still move toward trade price, got {}",
+            mark
+        );
     }
 
     #[test]
@@ -997,39 +1039,59 @@ mod tests {
     #[test]
     fn test_collateral_lock_on_rest() {
         let mut state = AppState::new();
-        state.execute_tx(Transaction::Deposit { trader: "alice".into(), amount: 100_000_000 }).unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 100_000_000,
+            })
+            .unwrap();
 
         // Place GTC order that rests
-        state.execute_tx(Transaction::PlaceOrder {
-            trader: "alice".into(),
-            symbol: "BTC-USDT".into(),
-            side: Side::Bid,
-            price: 5_000_000,
-            size: 100_000_000,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        }).unwrap();
+        state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "alice".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Bid,
+                price: 5_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
 
         let account = state.account("alice").unwrap();
         // locked should be notional/10 = (1 BTC * $50k) / 10 = $5,000
-        assert!(account.locked > 0, "Collateral should be locked for resting order");
-        assert!(account.balance < 100_000_000, "Balance should decrease by locked amount");
+        assert!(
+            account.locked > 0,
+            "Collateral should be locked for resting order"
+        );
+        assert!(
+            account.balance < 100_000_000,
+            "Balance should decrease by locked amount"
+        );
     }
 
     #[test]
     fn test_collateral_unlock_on_cancel() {
         let mut state = AppState::new();
-        state.execute_tx(Transaction::Deposit { trader: "alice".into(), amount: 100_000_000 }).unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 100_000_000,
+            })
+            .unwrap();
 
-        state.execute_tx(Transaction::PlaceOrder {
-            trader: "alice".into(),
-            symbol: "BTC-USDT".into(),
-            side: Side::Bid,
-            price: 5_000_000,
-            size: 100_000_000,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        }).unwrap();
+        state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "alice".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Bid,
+                price: 5_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
 
         let locked_before = state.account("alice").unwrap().locked;
         assert!(locked_before > 0);
@@ -1038,11 +1100,19 @@ mod tests {
         let orders = state.orders_by_address("alice");
         let order_id = orders[0].id.clone();
 
-        state.execute_tx(Transaction::CancelOrder { trader: "alice".into(), order_id }).unwrap();
+        state
+            .execute_tx(Transaction::CancelOrder {
+                trader: "alice".into(),
+                order_id,
+            })
+            .unwrap();
 
         let account = state.account("alice").unwrap();
         assert_eq!(account.locked, 0, "Locked should be 0 after cancel");
-        assert_eq!(account.balance, 100_000_000, "Full balance restored after cancel");
+        assert_eq!(
+            account.balance, 100_000_000,
+            "Full balance restored after cancel"
+        );
     }
 
     #[test]
@@ -1076,16 +1146,23 @@ mod tests {
         assert_eq!(state.market_configs().len(), 2);
 
         // Verify can place order on new market
-        state.execute_tx(Transaction::Deposit { trader: "alice".into(), amount: 100_000_000 }).unwrap();
-        let fills = state.execute_tx(Transaction::PlaceOrder {
-            trader: "alice".into(),
-            symbol: "ETH-USDT".into(),
-            side: Side::Bid,
-            price: 300_000,
-            size: 100_000_000,
-            order_type: OrderType::Gtc,
-            reduce_only: false,
-        }).unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 100_000_000,
+            })
+            .unwrap();
+        let fills = state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "alice".into(),
+                symbol: "ETH-USDT".into(),
+                side: Side::Bid,
+                price: 300_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
         assert!(fills.is_empty()); // No counterparty
         assert!(state.orderbook("ETH-USDT").unwrap().best_bid().is_some());
     }
@@ -1142,7 +1219,11 @@ mod tests {
         });
         assert!(result.is_err());
         let err_msg = result.unwrap_err().to_string();
-        assert!(err_msg.contains("unauthorized"), "Expected unauthorized error, got: {}", err_msg);
+        assert!(
+            err_msg.contains("unauthorized"),
+            "Expected unauthorized error, got: {}",
+            err_msg
+        );
     }
 
     #[test]
@@ -1150,20 +1231,42 @@ mod tests {
         let mut state = AppState::new();
 
         // Setup: Alice and Bob each deposit
-        state.execute_tx(Transaction::Deposit { trader: "alice".into(), amount: 10_000_000 }).unwrap();
-        state.execute_tx(Transaction::Deposit { trader: "bob".into(), amount: 10_000_000 }).unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "alice".into(),
+                amount: 10_000_000,
+            })
+            .unwrap();
+        state
+            .execute_tx(Transaction::Deposit {
+                trader: "bob".into(),
+                amount: 10_000_000,
+            })
+            .unwrap();
 
         // Alice buys 1 BTC at $50k from Bob
-        state.execute_tx(Transaction::PlaceOrder {
-            trader: "alice".into(), symbol: "BTC-USDT".into(),
-            side: Side::Bid, price: 5_000_000, size: 100_000_000,
-            order_type: OrderType::Gtc, reduce_only: false,
-        }).unwrap();
-        state.execute_tx(Transaction::PlaceOrder {
-            trader: "bob".into(), symbol: "BTC-USDT".into(),
-            side: Side::Ask, price: 5_000_000, size: 100_000_000,
-            order_type: OrderType::Gtc, reduce_only: false,
-        }).unwrap();
+        state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "alice".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Bid,
+                price: 5_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
+        state
+            .execute_tx(Transaction::PlaceOrder {
+                trader: "bob".into(),
+                symbol: "BTC-USDT".into(),
+                side: Side::Ask,
+                price: 5_000_000,
+                size: 100_000_000,
+                order_type: OrderType::Gtc,
+                reduce_only: false,
+            })
+            .unwrap();
 
         // Alice has a position now. Try to withdraw most of her balance
         let account = state.account("alice").unwrap();

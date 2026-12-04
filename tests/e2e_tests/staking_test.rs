@@ -15,7 +15,11 @@ fn test_register_validator() {
     let self_stake = MIN_SELF_STAKE + 100_000; // Min + extra
 
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -48,10 +52,18 @@ fn test_delegate_to_validator() {
 
     // Fund both accounts
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_BOB).amount(DEFAULT_DEPOSIT).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_BOB)
+                .amount(DEFAULT_DEPOSIT)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -111,10 +123,18 @@ fn test_undelegate_unbonding() {
 
     // Setup
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_BOB).amount(DEFAULT_DEPOSIT).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_BOB)
+                .amount(DEFAULT_DEPOSIT)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -172,7 +192,11 @@ fn test_register_fails_insufficient_stake() {
     let insufficient_stake = MIN_SELF_STAKE - 1;
 
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(DEFAULT_DEPOSIT).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(DEFAULT_DEPOSIT)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -189,7 +213,10 @@ fn test_register_fails_insufficient_stake() {
     // Validator should NOT exist (registration failed)
     let alice_addr = TRADER_ALICE.to_string();
     let validator = ctx.state.staking().get_validator(&alice_addr);
-    assert!(validator.is_none(), "Validator should not exist with insufficient stake");
+    assert!(
+        validator.is_none(),
+        "Validator should not exist with insufficient stake"
+    );
 }
 
 /// Test delegation to non-existent validator fails
@@ -198,7 +225,11 @@ fn test_delegate_to_nonexistent_validator_fails() {
     let mut ctx = TestContext::new();
 
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_BOB).amount(DEFAULT_DEPOSIT).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_BOB)
+                .amount(DEFAULT_DEPOSIT)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -228,10 +259,18 @@ fn test_claim_unstaked() {
 
     // Setup
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_BOB).amount(DEFAULT_DEPOSIT).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_BOB)
+                .amount(DEFAULT_DEPOSIT)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 

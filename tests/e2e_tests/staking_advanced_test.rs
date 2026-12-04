@@ -2,7 +2,7 @@
 //!
 //! Tests for ClaimRewards, Unjail, SubmitEvidence, and full epoch flow.
 
-use hyperlicked::app::staking::{Evidence, EvidenceType, MIN_SELF_STAKE, ValidatorStatus};
+use hyperlicked::app::staking::{Evidence, EvidenceType, ValidatorStatus, MIN_SELF_STAKE};
 use hyperlicked::app::Transaction;
 
 use crate::e2e::helpers::*;
@@ -18,20 +18,33 @@ fn test_claim_validator_rewards() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     // Register validator
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     let balance_after_register = ctx.balance(TRADER_ALICE);
 
     // Set pending rewards directly
-    ctx.state.staking_mut().validators.get_mut(&TRADER_ALICE.to_string()).unwrap().pending_rewards = 50_000;
+    ctx.state
+        .staking_mut()
+        .validators
+        .get_mut(&TRADER_ALICE.to_string())
+        .unwrap()
+        .pending_rewards = 50_000;
 
     // Claim rewards
     ctx.state
@@ -53,23 +66,39 @@ fn test_claim_delegation_rewards() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_BOB).amount(DEFAULT_DEPOSIT).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_BOB)
+                .amount(DEFAULT_DEPOSIT)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     // Alice registers as validator
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     // Bob delegates
     let delegation_amount = 500_000;
     ctx.state
-        .submit_tx(DelegateBuilder::new(TRADER_BOB, TRADER_ALICE).amount(delegation_amount).build())
+        .submit_tx(
+            DelegateBuilder::new(TRADER_BOB, TRADER_ALICE)
+                .amount(delegation_amount)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -77,7 +106,12 @@ fn test_claim_delegation_rewards() {
 
     // Set delegation pending rewards directly
     let key = (TRADER_BOB.to_string(), TRADER_ALICE.to_string());
-    ctx.state.staking_mut().delegations.get_mut(&key).unwrap().pending_rewards = 25_000;
+    ctx.state
+        .staking_mut()
+        .delegations
+        .get_mut(&key)
+        .unwrap()
+        .pending_rewards = 25_000;
 
     // Claim delegation rewards
     ctx.state
@@ -98,12 +132,20 @@ fn test_claim_rewards_zero() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -132,19 +174,29 @@ fn test_unjail_after_expiry() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     // Jail the validator
     let jail_duration = 5000;
     let jail_time = ctx.timestamp();
-    ctx.state.staking_mut().manual_jail(TRADER_ALICE, jail_time, Some(jail_duration));
+    ctx.state
+        .staking_mut()
+        .manual_jail(TRADER_ALICE, jail_time, Some(jail_duration));
 
     assert_validator_status(&ctx.state, TRADER_ALICE, ValidatorStatus::Jailed);
 
@@ -166,18 +218,28 @@ fn test_unjail_too_early() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     // Jail with 1 hour duration
     let jail_time = ctx.timestamp();
-    ctx.state.staking_mut().manual_jail(TRADER_ALICE, jail_time, Some(3_600_000));
+    ctx.state
+        .staking_mut()
+        .manual_jail(TRADER_ALICE, jail_time, Some(3_600_000));
 
     // Try to unjail immediately (should fail in execution)
     ctx.state
@@ -198,12 +260,20 @@ fn test_unjail_not_jailed() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -233,7 +303,11 @@ fn test_submit_evidence_valid_slashes() {
 
     // Fund and register validator with real BLS pubkey
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -262,8 +336,15 @@ fn test_submit_evidence_valid_slashes() {
     assert_validator_status(&ctx.state, TRADER_ALICE, ValidatorStatus::Tombstoned);
 
     // Stake should be slashed (50%)
-    let validator = ctx.state.staking().get_validator(&TRADER_ALICE.to_string()).unwrap();
-    assert!(validator.self_stake < self_stake, "Self-stake should be reduced after slashing");
+    let validator = ctx
+        .state
+        .staking()
+        .get_validator(&TRADER_ALICE.to_string())
+        .unwrap();
+    assert!(
+        validator.self_stake < self_stake,
+        "Self-stake should be reduced after slashing"
+    );
     let expected_slash = self_stake / 2; // 50% slash
     assert_eq!(validator.self_stake, self_stake - expected_slash);
 }
@@ -277,7 +358,11 @@ fn test_submit_evidence_invalid_rejected() {
     let self_stake = MIN_SELF_STAKE + 100_000;
 
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -319,13 +404,21 @@ fn test_full_epoch_reward_flow() {
 
     let self_stake = MIN_SELF_STAKE + 100_000;
     ctx.state
-        .submit_tx(DepositBuilder::new(TRADER_ALICE).amount(self_stake * 2).build())
+        .submit_tx(
+            DepositBuilder::new(TRADER_ALICE)
+                .amount(self_stake * 2)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
     // Register validator
     ctx.state
-        .submit_tx(ValidatorBuilder::new(TRADER_ALICE).with_stake(self_stake).build())
+        .submit_tx(
+            ValidatorBuilder::new(TRADER_ALICE)
+                .with_stake(self_stake)
+                .build(),
+        )
         .unwrap();
     ctx.execute_block();
 
@@ -340,11 +433,19 @@ fn test_full_epoch_reward_flow() {
 
     // Transition epoch to distribute rewards
     let ts2 = ts + 100_000;
-    ctx.state.staking_mut().transition_epoch(hyperlicked::app::staking::ROUNDS_PER_EPOCH, ts2);
+    ctx.state
+        .staking_mut()
+        .transition_epoch(hyperlicked::app::staking::ROUNDS_PER_EPOCH, ts2);
 
     // Check rewards were distributed
-    let pending = ctx.state.staking().validator_pending_rewards(&TRADER_ALICE.to_string());
-    assert!(pending > 0, "Validator should have pending rewards after epoch transition");
+    let pending = ctx
+        .state
+        .staking()
+        .validator_pending_rewards(&TRADER_ALICE.to_string());
+    assert!(
+        pending > 0,
+        "Validator should have pending rewards after epoch transition"
+    );
 
     let balance_before_claim = ctx.balance(TRADER_ALICE);
 
@@ -365,6 +466,12 @@ fn test_full_epoch_reward_flow() {
     );
 
     // Pending rewards should be cleared
-    let pending_after = ctx.state.staking().validator_pending_rewards(&TRADER_ALICE.to_string());
-    assert_eq!(pending_after, 0, "Pending rewards should be 0 after claiming");
+    let pending_after = ctx
+        .state
+        .staking()
+        .validator_pending_rewards(&TRADER_ALICE.to_string());
+    assert_eq!(
+        pending_after, 0,
+        "Pending rewards should be 0 after claiming"
+    );
 }

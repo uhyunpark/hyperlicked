@@ -63,7 +63,8 @@ impl ConsensusMetrics {
 
     /// Record an invalid timeout signature
     pub fn record_invalid_timeout_signature(&self, sender: &NodeId) {
-        self.invalid_timeout_signatures.fetch_add(1, Ordering::Relaxed);
+        self.invalid_timeout_signatures
+            .fetch_add(1, Ordering::Relaxed);
         self.increment_byzantine_suspicion(sender);
     }
 
@@ -79,7 +80,8 @@ impl ConsensusMetrics {
 
     /// Record a signature parse failure
     pub fn record_signature_parse_failure(&self) {
-        self.signature_parse_failures.fetch_add(1, Ordering::Relaxed);
+        self.signature_parse_failures
+            .fetch_add(1, Ordering::Relaxed);
     }
 
     /// Record an aggregation failure

@@ -72,7 +72,10 @@ impl Pacemaker {
         quorum: usize,
         validator_pubkeys: HashMap<NodeId, BlsPublicKey>,
     ) {
-        self.vc_collector = Some(ViewChangeCollector::with_validators(quorum, validator_pubkeys));
+        self.vc_collector = Some(ViewChangeCollector::with_validators(
+            quorum,
+            validator_pubkeys,
+        ));
     }
 
     /// Get current view

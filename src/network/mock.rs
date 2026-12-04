@@ -78,16 +78,16 @@ impl MockNetwork {
         assert!(n > 0, "Need at least one node");
 
         // Generate node IDs
-        let node_ids: Vec<NodeId> = (0..n).map(|i| {
-            let mut id = [0u8; 32];
-            id[0] = (i + 1) as u8; // Start from 1
-            id
-        }).collect();
+        let node_ids: Vec<NodeId> = (0..n)
+            .map(|i| {
+                let mut id = [0u8; 32];
+                id[0] = (i + 1) as u8; // Start from 1
+                id
+            })
+            .collect();
 
         // Create channels
-        let channels: Vec<_> = (0..n)
-            .map(|_| mpsc::channel(CHANNEL_CAPACITY))
-            .collect();
+        let channels: Vec<_> = (0..n).map(|_| mpsc::channel(CHANNEL_CAPACITY)).collect();
 
         let senders: Vec<_> = channels.iter().map(|(tx, _)| tx.clone()).collect();
         let receivers: Vec<_> = channels.into_iter().map(|(_, rx)| rx).collect();

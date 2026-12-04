@@ -152,16 +152,13 @@ impl OracleState {
         // SECURITY: Compare to previous oracle price, not mark price.
         // Mark price is easily manipulated via orderbook trading.
         // Only fall back to mark price on the very first oracle update.
-        let reference_price = self
-            .prices
-            .get(symbol)
-            .map(|p| p.price)
-            .or(mark_price);
+        let reference_price = self.prices.get(symbol).map(|p| p.price).or(mark_price);
 
         if let Some(reference) = reference_price {
             if check_deviation(price, reference, config.max_deviation_bps) {
                 // Use i128 to prevent overflow in deviation calculation
-                let deviation_bps = (((price - reference).abs() as i128 * 10000) / reference as i128)
+                let deviation_bps = (((price - reference).abs() as i128 * 10000)
+                    / reference as i128)
                     .clamp(0, i64::MAX as i128) as i64;
                 return Err(OracleError::DeviationTooHigh {
                     deviation_bps,
@@ -321,7 +318,9 @@ mod tests {
     #[test]
     fn test_oracle_staleness_check() {
         let mut oracle = OracleState::new();
-        oracle.last_update.insert("BTC-USDT".to_string(), 1700000000000);
+        oracle
+            .last_update
+            .insert("BTC-USDT".to_string(), 1700000000000);
 
         // 3 seconds later = not stale (default max is 3000ms)
         assert!(!oracle.is_stale("BTC-USDT", 1700000003000));
@@ -364,7 +363,10 @@ mod tests {
         // With manipulated mark price of $6M, this would fail if using mark
         // But it should pass because we compare to previous oracle (~$5M)
         let result2 = oracle.process_update("BTC-USDT", sources2, 1700000001000, Some(6_000_000));
-        assert!(result2.is_ok(), "Should use previous oracle price, not manipulated mark");
+        assert!(
+            result2.is_ok(),
+            "Should use previous oracle price, not manipulated mark"
+        );
 
         // Verify the oracle price updated
         let second_oracle_price = oracle.prices.get("BTC-USDT").unwrap().price;
@@ -387,7 +389,9 @@ mod tests {
             make_source("coinbase", 5_010_000, 1700000000000),
             make_source("okx", 5_020_000, 1700000000000),
         ];
-        assert!(oracle.process_update("BTC-USDT", sources1, 1700000000000, Some(5_000_000)).is_ok());
+        assert!(oracle
+            .process_update("BTC-USDT", sources1, 1700000000000, Some(5_000_000))
+            .is_ok());
 
         // Second update with 10% jump - should be rejected
         let sources2 = vec![

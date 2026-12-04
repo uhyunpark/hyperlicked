@@ -54,7 +54,9 @@ pub fn assert_long_position(state: &AppState, trader: &str, symbol: &str) {
     assert!(
         size > 0,
         "Expected {} to have long position in {}, got {} sats",
-        trader, symbol, size
+        trader,
+        symbol,
+        size
     );
 }
 
@@ -68,7 +70,9 @@ pub fn assert_short_position(state: &AppState, trader: &str, symbol: &str) {
     assert!(
         size < 0,
         "Expected {} to have short position in {}, got {} sats",
-        trader, symbol, size
+        trader,
+        symbol,
+        size
     );
 }
 
@@ -96,7 +100,10 @@ pub fn assert_balance_range(state: &AppState, trader: &str, min: i64, max: i64) 
     assert!(
         actual >= min && actual <= max,
         "Balance for {} not in expected range: expected [{}, {}], got {}",
-        trader, min, max, actual
+        trader,
+        min,
+        max,
+        actual
     );
 }
 

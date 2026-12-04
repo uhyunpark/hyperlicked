@@ -16,9 +16,7 @@ use tracing::{debug, error, info, warn};
 use crate::config::Config;
 
 use super::{AppHook, BlockStore, Pacemaker, Safety};
-use crate::types::{
-    hash_short, Block, Certificate, ConsensusConfig, Hash, Propose, View, Vote,
-};
+use crate::types::{hash_short, Block, Certificate, ConsensusConfig, Hash, Propose, View, Vote};
 
 /// Consensus engine state
 pub struct Engine<A, S>
@@ -516,7 +514,11 @@ where
         }
 
         // Don't queue duplicates
-        if self.received_blocks.iter().any(|b| b.height == block.height) {
+        if self
+            .received_blocks
+            .iter()
+            .any(|b| b.height == block.height)
+        {
             return;
         }
 
@@ -577,7 +579,13 @@ where
 
         // 4. Create vote (with BLS signature if enabled)
         let vote = if let Some(bls_sk) = self.config.bls_secret_key() {
-            Vote::new_bls(view, block.hash(), local_app_hash, self.config.node_id, &bls_sk)
+            Vote::new_bls(
+                view,
+                block.hash(),
+                local_app_hash,
+                self.config.node_id,
+                &bls_sk,
+            )
         } else {
             Vote::new(view, block.hash(), local_app_hash, self.config.node_id)
         };
@@ -600,7 +608,9 @@ where
         // When we have QC for block B, commit B's PARENT.
         // This ensures block N is only committed when N+1 has been certified,
         // providing stronger Byzantine fault tolerance.
-        let certified_block = self.pending.get(&qc.block_hash)
+        let certified_block = self
+            .pending
+            .get(&qc.block_hash)
             .cloned()
             .or_else(|| self.store.get(&qc.block_hash))?;
 
@@ -697,7 +707,8 @@ where
         );
 
         // Update config with new validators and BLS keys
-        self.config.update_validators(update.node_ids, update.bls_pubkeys);
+        self.config
+            .update_validators(update.node_ids, update.bls_pubkeys);
 
         debug!(
             validators = ?self.config.validators.len(),
@@ -737,13 +748,21 @@ mod tests {
         // Tick 2: Certify block 2, commits block 1
         let committed = engine.tick();
         assert!(committed.is_some());
-        assert_eq!(committed.unwrap().height, 1, "Second QC should commit block 1");
+        assert_eq!(
+            committed.unwrap().height,
+            1,
+            "Second QC should commit block 1"
+        );
         assert_eq!(engine.committed_height(), 1);
 
         // Tick 3: Certify block 3, commits block 2
         let committed = engine.tick();
         assert!(committed.is_some());
-        assert_eq!(committed.unwrap().height, 2, "Third QC should commit block 2");
+        assert_eq!(
+            committed.unwrap().height,
+            2,
+            "Third QC should commit block 2"
+        );
         assert_eq!(engine.committed_height(), 2);
     }
 
@@ -839,9 +858,11 @@ mod tests {
         };
 
         // Block 2 needs a QC certifying block 1, so add one
-        let qc_for_block1 = Certificate::new(1, block1.hash(), vec![
-            Vote::new(1, block1.hash(), [0u8; 32], [1u8; 32])
-        ]);
+        let qc_for_block1 = Certificate::new(
+            1,
+            block1.hash(),
+            vec![Vote::new(1, block1.hash(), [0u8; 32], [1u8; 32])],
+        );
 
         let block2 = Block {
             view: 2,

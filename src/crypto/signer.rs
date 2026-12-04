@@ -20,8 +20,8 @@ impl Signer {
 
     /// Create signer from private key bytes
     pub fn from_bytes(bytes: &[u8; 32]) -> Result<Self, SignerError> {
-        let signing_key = SigningKey::from_bytes(bytes.into())
-            .map_err(|_| SignerError::InvalidKey)?;
+        let signing_key =
+            SigningKey::from_bytes(bytes.into()).map_err(|_| SignerError::InvalidKey)?;
         Ok(Self { signing_key })
     }
 
@@ -56,7 +56,8 @@ impl Signer {
     /// Sign a 32-byte message hash
     /// Returns 65-byte signature (r || s || v)
     pub fn sign(&self, message_hash: &[u8; 32]) -> [u8; 65] {
-        let (signature, recovery_id) = self.signing_key
+        let (signature, recovery_id) = self
+            .signing_key
             .sign_prehash_recoverable(message_hash)
             .expect("signing should not fail");
 
@@ -81,8 +82,7 @@ pub fn recover_address(message_hash: &[u8; 32], signature: &[u8]) -> Result<Addr
         return Err(SignerError::InvalidSignature);
     }
 
-    let sig = Signature::try_from(&signature[..64])
-        .map_err(|_| SignerError::InvalidSignature)?;
+    let sig = Signature::try_from(&signature[..64]).map_err(|_| SignerError::InvalidSignature)?;
 
     let v = signature[64];
     let recovery_id = if v >= 27 {

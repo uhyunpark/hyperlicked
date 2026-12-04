@@ -42,7 +42,7 @@ mod transport;
 use std::collections::HashMap;
 
 pub use active_sync::{ActiveSyncClient, ActiveSyncConfig, SyncResult};
-pub use gossip::{GossipConfig, GossipMessage, GossipState, GossipStats, select_gossip_peers};
+pub use gossip::{select_gossip_peers, GossipConfig, GossipMessage, GossipState, GossipStats};
 pub use handshake::{HandshakeConfig, HandshakeResult};
 pub use mock::MockNetwork;
 pub use sync::{SyncClient, SyncHandler};
@@ -111,7 +111,10 @@ impl std::fmt::Debug for NetworkConfig {
             .field("node_id", &crate::types::hash_short(&self.node_id))
             .field("listen_addr", &self.listen_addr)
             .field("peers", &self.peers.len())
-            .field("require_authenticated_peers", &self.require_authenticated_peers)
+            .field(
+                "require_authenticated_peers",
+                &self.require_authenticated_peers,
+            )
             .field("has_bls_key", &self.bls_secret_key.is_some())
             .field("validator_pubkeys", &self.validator_pubkeys.len())
             .finish()

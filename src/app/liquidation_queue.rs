@@ -165,11 +165,7 @@ impl LiquidationQueue {
     }
 
     /// Rebuild the queue from scratch (e.g., after snapshot recovery)
-    pub fn rebuild(
-        &mut self,
-        accounts: &AccountManager,
-        mark_prices: &HashMap<Symbol, Price>,
-    ) {
+    pub fn rebuild(&mut self, accounts: &AccountManager, mark_prices: &HashMap<Symbol, Price>) {
         self.queue.clear();
         self.generations.clear();
         self.in_queue.clear();

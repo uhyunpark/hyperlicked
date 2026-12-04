@@ -33,9 +33,7 @@ pub enum StakingTransaction {
         amount: i64,
     },
     /// Claim completed unstakes
-    ClaimUnstaked {
-        delegator: Address,
-    },
+    ClaimUnstaked { delegator: Address },
     /// Claim staking rewards
     ClaimRewards {
         /// Claimant address
@@ -44,9 +42,7 @@ pub enum StakingTransaction {
         validator: Option<Address>,
     },
     /// Unjail a jailed validator
-    Unjail {
-        operator: Address,
-    },
+    Unjail { operator: Address },
     /// Submit evidence of misbehavior
     SubmitEvidence {
         submitter: Address,
@@ -87,10 +83,7 @@ pub enum StakingTxResult {
     /// Unstaked funds claimed
     UnstakeClaimed { delegator: Address, amount: i64 },
     /// Rewards claimed
-    RewardsClaimed {
-        claimant: Address,
-        amount: i64,
-    },
+    RewardsClaimed { claimant: Address, amount: i64 },
     /// Validator unjailed
     Unjailed { operator: Address },
     /// Evidence submitted and processed
@@ -163,7 +156,10 @@ impl StakingState {
                 Ok(StakingTxResult::UnstakeClaimed { delegator, amount })
             }
 
-            StakingTransaction::ClaimRewards { claimant, validator } => {
+            StakingTransaction::ClaimRewards {
+                claimant,
+                validator,
+            } => {
                 let amount = match validator {
                     Some(val) => {
                         let result = self.claim_delegation_rewards(&claimant, &val)?;
@@ -182,7 +178,10 @@ impl StakingState {
                 Ok(StakingTxResult::Unjailed { operator })
             }
 
-            StakingTransaction::SubmitEvidence { submitter: _, evidence } => {
+            StakingTransaction::SubmitEvidence {
+                submitter: _,
+                evidence,
+            } => {
                 let offender = evidence.offender;
                 self.submit_evidence(evidence)?;
 
@@ -231,7 +230,10 @@ mod tests {
         };
 
         let result = state.execute_tx(tx, 1000).unwrap();
-        assert!(matches!(result, StakingTxResult::ValidatorRegistered { .. }));
+        assert!(matches!(
+            result,
+            StakingTxResult::ValidatorRegistered { .. }
+        ));
         assert!(state.get_validator(&"v1".into()).is_some());
     }
 
@@ -240,16 +242,18 @@ mod tests {
         let mut state = StakingState::new();
 
         // Register validator first
-        state.execute_tx(
-            StakingTransaction::RegisterValidator {
-                operator: "v1".into(),
-                node_id: test_node_id(1),
-                bls_pubkey: test_bls_key(),
-                self_stake: MIN_SELF_STAKE,
-                commission_bps: 500,
-            },
-            1000,
-        ).unwrap();
+        state
+            .execute_tx(
+                StakingTransaction::RegisterValidator {
+                    operator: "v1".into(),
+                    node_id: test_node_id(1),
+                    bls_pubkey: test_bls_key(),
+                    self_stake: MIN_SELF_STAKE,
+                    commission_bps: 500,
+                },
+                1000,
+            )
+            .unwrap();
 
         // Delegate
         let tx = StakingTransaction::Delegate {
@@ -258,7 +262,13 @@ mod tests {
             amount: 1000_00,
         };
         let result = state.execute_tx(tx, 1000).unwrap();
-        assert!(matches!(result, StakingTxResult::Delegated { amount: 1000_00, .. }));
+        assert!(matches!(
+            result,
+            StakingTxResult::Delegated {
+                amount: 1000_00,
+                ..
+            }
+        ));
 
         // Undelegate
         let tx = StakingTransaction::Undelegate {
@@ -267,7 +277,10 @@ mod tests {
             amount: 500_00,
         };
         let result = state.execute_tx(tx, 2000).unwrap();
-        assert!(matches!(result, StakingTxResult::Undelegated { amount: 500_00, .. }));
+        assert!(matches!(
+            result,
+            StakingTxResult::Undelegated { amount: 500_00, .. }
+        ));
     }
 
     #[test]
@@ -281,6 +294,12 @@ mod tests {
         let bytes = tx.to_bytes();
         let parsed = StakingTransaction::from_bytes(&bytes).unwrap();
 
-        assert!(matches!(parsed, StakingTransaction::Delegate { amount: 1000_00, .. }));
+        assert!(matches!(
+            parsed,
+            StakingTransaction::Delegate {
+                amount: 1000_00,
+                ..
+            }
+        ));
     }
 }

@@ -318,5 +318,8 @@ fn test_gossip_peer_selection_edge_cases() {
     // Only one peer and it's excluded
     let single = vec![test_node_id(1)];
     let selected = select_gossip_peers(&single, &msg_id, 1, Some(&test_node_id(1)));
-    assert!(selected.is_empty(), "Excluding only peer should return empty");
+    assert!(
+        selected.is_empty(),
+        "Excluding only peer should return empty"
+    );
 }

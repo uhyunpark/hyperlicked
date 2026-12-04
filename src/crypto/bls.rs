@@ -133,7 +133,8 @@ pub fn aggregate_signatures(signatures: &[BlsSignature]) -> Result<BlsSignature,
     }
 
     let sigs: Vec<&Signature> = signatures.iter().map(|s| &s.inner).collect();
-    let agg = AggregateSignature::aggregate(&sigs, true).map_err(|_| BlsError::AggregationFailed)?;
+    let agg =
+        AggregateSignature::aggregate(&sigs, true).map_err(|_| BlsError::AggregationFailed)?;
 
     Ok(BlsSignature {
         inner: agg.to_signature(),
@@ -241,7 +242,13 @@ pub fn verify_individually(
         .iter()
         .zip(public_keys.iter())
         .enumerate()
-        .filter_map(|(i, (sig, pk))| if pk.verify(message, *sig) { Some(i) } else { None })
+        .filter_map(|(i, (sig, pk))| {
+            if pk.verify(message, *sig) {
+                Some(i)
+            } else {
+                None
+            }
+        })
         .collect()
 }
 
@@ -298,13 +305,15 @@ pub fn verify_multi_message(
         .zip(public_keys.iter())
         .zip(messages.iter())
         .enumerate()
-        .filter_map(|(i, ((sig, pk), msg))| {
-            if pk.verify(msg, sig) {
-                Some(i)
-            } else {
-                None
-            }
-        })
+        .filter_map(
+            |(i, ((sig, pk), msg))| {
+                if pk.verify(msg, sig) {
+                    Some(i)
+                } else {
+                    None
+                }
+            },
+        )
         .collect()
 }
 
@@ -327,7 +336,11 @@ pub fn verify_multi_message(
             Use verify_aggregate_same_message for same-message verification, or \
             verify individual signatures before aggregation."
 )]
-pub fn batch_verify(_public_keys: &[BlsPublicKey], _messages: &[Vec<u8>], _agg_sig: &BlsSignature) -> bool {
+pub fn batch_verify(
+    _public_keys: &[BlsPublicKey],
+    _messages: &[Vec<u8>],
+    _agg_sig: &BlsSignature,
+) -> bool {
     // BLS aggregate signatures CANNOT be verified against different messages.
     // This function previously returned `true` unconditionally, which was a security bug.
     //
@@ -586,9 +599,9 @@ mod tests {
 
         // Sign correctly except one signs the wrong message
         let mut signatures: Vec<BlsSignature> = vec![];
-        signatures.push(keys[0].sign(&messages[0]));        // Valid
-        signatures.push(keys[1].sign(b"WRONG MESSAGE"));    // Invalid
-        signatures.push(keys[2].sign(&messages[2]));        // Valid
+        signatures.push(keys[0].sign(&messages[0])); // Valid
+        signatures.push(keys[1].sign(b"WRONG MESSAGE")); // Invalid
+        signatures.push(keys[2].sign(&messages[2])); // Valid
 
         let valid = verify_multi_message(&signatures, &public_keys, &messages);
         assert_eq!(valid, vec![0, 2], "Only indices 0 and 2 should be valid");
@@ -610,9 +623,9 @@ mod tests {
 
         // Create valid signatures, but one for wrong message
         let mut signatures: Vec<BlsSignature> = vec![];
-        signatures.push(keys[0].sign(message));      // Valid
+        signatures.push(keys[0].sign(message)); // Valid
         signatures.push(keys[1].sign(b"wrong msg")); // Invalid
-        signatures.push(keys[2].sign(message));      // Valid
+        signatures.push(keys[2].sign(message)); // Valid
 
         let sig_refs: Vec<&BlsSignature> = signatures.iter().collect();
         let pk_refs: Vec<&BlsPublicKey> = public_keys.iter().collect();

@@ -82,9 +82,7 @@ impl StakingState {
 
         // Verify BLS signatures based on evidence type
         match evidence.evidence_type {
-            EvidenceType::DoubleVote => {
-                self.verify_double_vote_evidence(evidence, &bls_pubkey)
-            }
+            EvidenceType::DoubleVote => self.verify_double_vote_evidence(evidence, &bls_pubkey),
             EvidenceType::DoublePropose => {
                 // Double propose uses same verification as double vote
                 // (proposer signs the block hash they're proposing)
@@ -136,8 +134,10 @@ impl StakingState {
         // since the evidence structure doesn't include app_hash. The key point is
         // that the same validator signed two different block_hashes at the same view.
         let zero_app_hash = [0u8; 32];
-        let msg_a = Certificate::build_signing_message(evidence.height, &evidence.hash_a, &zero_app_hash);
-        let msg_b = Certificate::build_signing_message(evidence.height, &evidence.hash_b, &zero_app_hash);
+        let msg_a =
+            Certificate::build_signing_message(evidence.height, &evidence.hash_a, &zero_app_hash);
+        let msg_b =
+            Certificate::build_signing_message(evidence.height, &evidence.hash_b, &zero_app_hash);
 
         // Verify both signatures
         let valid_a = bls_pubkey.verify(&msg_a, &sig_a);
@@ -181,7 +181,8 @@ impl StakingState {
         let validator = self.validators.get(&operator)?;
 
         // Slash validator's self-stake
-        let validator_slash = (validator.self_stake as i128 * EQUIVOCATION_SLASH_BPS as i128 / 10000) as i64;
+        let validator_slash =
+            (validator.self_stake as i128 * EQUIVOCATION_SLASH_BPS as i128 / 10000) as i64;
 
         // Slash delegators proportionally
         let delegations: Vec<_> = self
@@ -197,10 +198,14 @@ impl StakingState {
             delegator_slash += slash;
 
             // Update delegation
-            if let Some(del) = self.delegations.get_mut(&(delegator.clone(), validator_addr.clone())) {
+            if let Some(del) = self
+                .delegations
+                .get_mut(&(delegator.clone(), validator_addr.clone()))
+            {
                 del.amount -= slash;
                 if del.amount <= 0 {
-                    self.delegations.remove(&(delegator.clone(), validator_addr.clone()));
+                    self.delegations
+                        .remove(&(delegator.clone(), validator_addr.clone()));
                 }
             }
         }
@@ -335,7 +340,9 @@ mod tests {
             .unwrap();
 
         // Add delegation
-        state.delegate("delegator".into(), "v1".into(), 100_000_00).unwrap();
+        state
+            .delegate("delegator".into(), "v1".into(), 100_000_00)
+            .unwrap();
 
         let initial_total = state.total_staked;
         let validator = state.get_validator(&"v1".into()).unwrap();

@@ -254,7 +254,10 @@ mod tests {
         assert!(!result.valid);
         assert_eq!(result.verified_count, 0);
         assert_eq!(result.invalid_height, Some(1));
-        assert!(result.error.unwrap().contains("First block parent mismatch"));
+        assert!(result
+            .error
+            .unwrap()
+            .contains("First block parent mismatch"));
     }
 
     #[test]

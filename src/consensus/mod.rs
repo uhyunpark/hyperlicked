@@ -30,7 +30,9 @@ pub mod view_change;
 
 pub use aggregator::{RateLimitError, VoteAggregator, VoteRateLimiter};
 pub use engine::Engine;
-pub use equivocation::{EquivocationDetector, EquivocationProof, EquivocationStats, VoteCheckResult};
+pub use equivocation::{
+    EquivocationDetector, EquivocationProof, EquivocationStats, VoteCheckResult,
+};
 pub use metrics::{ConsensusMetrics, MetricsSummary};
 pub use pacemaker::Pacemaker;
 pub use runner::ConsensusRunner;

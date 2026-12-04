@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use hyperlicked::consensus::{
-    EquivocationDetector, EquivocationProof, ConsensusMetrics, VoteCheckResult,
+    ConsensusMetrics, EquivocationDetector, EquivocationProof, VoteCheckResult,
 };
 use hyperlicked::types::{NodeId, Vote};
 

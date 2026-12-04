@@ -22,10 +22,12 @@ pub async fn register_delegation(
     Json(req): Json<RegisterDelegationRequest>,
 ) -> Result<Json<RegisterDelegationResponse>, (StatusCode, String)> {
     // Parse addresses
-    let wallet: Address = req
-        .wallet
-        .parse()
-        .map_err(|_| (StatusCode::BAD_REQUEST, "Invalid wallet address".to_string()))?;
+    let wallet: Address = req.wallet.parse().map_err(|_| {
+        (
+            StatusCode::BAD_REQUEST,
+            "Invalid wallet address".to_string(),
+        )
+    })?;
     let agent: Address = req
         .agent
         .parse()

@@ -16,7 +16,10 @@ impl AppState {
         match tx {
             Transaction::Deposit { trader, amount } => self.execute_deposit(trader, amount),
             Transaction::Withdraw { trader, amount } => self.execute_withdraw(trader, amount),
-            Transaction::CancelOrder { trader: _, order_id } => self.execute_cancel(order_id),
+            Transaction::CancelOrder {
+                trader: _,
+                order_id,
+            } => self.execute_cancel(order_id),
             Transaction::PlaceOrder {
                 trader,
                 symbol,
@@ -25,7 +28,9 @@ impl AppState {
                 size,
                 order_type,
                 reduce_only,
-            } => self.execute_place_order(trader, symbol, side, price, size, order_type, reduce_only),
+            } => {
+                self.execute_place_order(trader, symbol, side, price, size, order_type, reduce_only)
+            }
 
             // Staking transactions
             Transaction::RegisterValidator {
@@ -34,7 +39,13 @@ impl AppState {
                 bls_pubkey,
                 self_stake,
                 commission_bps,
-            } => self.execute_register_validator(operator, node_id, bls_pubkey, self_stake, commission_bps),
+            } => self.execute_register_validator(
+                operator,
+                node_id,
+                bls_pubkey,
+                self_stake,
+                commission_bps,
+            ),
             Transaction::Delegate {
                 delegator,
                 validator,
@@ -46,9 +57,10 @@ impl AppState {
                 amount,
             } => self.execute_undelegate(delegator, validator, amount),
             Transaction::ClaimUnstaked { delegator } => self.execute_claim_unstaked(delegator),
-            Transaction::ClaimRewards { claimant, validator } => {
-                self.execute_claim_rewards(claimant, validator)
-            }
+            Transaction::ClaimRewards {
+                claimant,
+                validator,
+            } => self.execute_claim_rewards(claimant, validator),
             Transaction::Unjail { operator } => self.execute_unjail(operator),
             Transaction::SubmitEvidence {
                 submitter: _,
@@ -130,7 +142,8 @@ impl AppState {
             let has_positions = account.positions.values().any(|p| p.size != 0);
             if has_positions {
                 let equity = account.equity(&self.mark_prices);
-                let maint = account.maintenance_margin_required(&self.mark_prices, super::MAINTENANCE_MARGIN_BPS);
+                let maint = account
+                    .maintenance_margin_required(&self.mark_prices, super::MAINTENANCE_MARGIN_BPS);
                 if equity < maint {
                     // Rollback withdrawal
                     self.accounts.deposit(&trader, amount).ok();
@@ -148,7 +161,8 @@ impl AppState {
             if let Some(cancelled) = book.cancel(&order_id) {
                 // Unlock collateral for cancelled order
                 if cancelled.locked_margin > 0 {
-                    self.accounts.unlock_collateral(&cancelled.trader, cancelled.locked_margin);
+                    self.accounts
+                        .unlock_collateral(&cancelled.trader, cancelled.locked_margin);
                 }
                 // Emit order update with cancelled status
                 let side_str = match cancelled.side {
@@ -184,7 +198,11 @@ impl AppState {
         order_type: OrderType,
         reduce_only: bool,
     ) -> Result<Vec<Fill>, AppError> {
-        let config = self.configs.get(&symbol).ok_or(AppError::MarketNotFound)?.clone();
+        let config = self
+            .configs
+            .get(&symbol)
+            .ok_or(AppError::MarketNotFound)?
+            .clone();
 
         // Handle reduce_only validation
         if reduce_only {
@@ -207,12 +225,13 @@ impl AppState {
         // Check margin (simplified: require full notional)
         // SECURITY: Use i128 to prevent overflow with large orders.
         // Example: 1000 BTC ($200M) × $200,000 = 2×10^16 (overflows i64)
-        let notional = ((size as i128 * price as i128) / 100_000_000)
-            .clamp(0, i64::MAX as i128) as i64;
+        let notional =
+            ((size as i128 * price as i128) / 100_000_000).clamp(0, i64::MAX as i128) as i64;
         {
             let account = self.accounts.get_or_create(&trader);
             let equity = account.equity(&self.mark_prices);
-            let maint = account.maintenance_margin_required(&self.mark_prices, super::MAINTENANCE_MARGIN_BPS);
+            let maint = account
+                .maintenance_margin_required(&self.mark_prices, super::MAINTENANCE_MARGIN_BPS);
             let available = equity - maint - account.locked;
             if available < notional / 10 {
                 return Err(AppError::InsufficientMargin);
@@ -355,12 +374,20 @@ impl AppState {
             self.mark_dirty_account(&fill.taker);
 
             // Update mark price using EMA to resist manipulation
-            let alpha = self.configs.get(symbol).map(|c| c.ema_alpha_bps).unwrap_or(100);
-            let old_ema = self.mark_price_ema.get(symbol).copied()
+            let alpha = self
+                .configs
+                .get(symbol)
+                .map(|c| c.ema_alpha_bps)
+                .unwrap_or(100);
+            let old_ema = self
+                .mark_price_ema
+                .get(symbol)
+                .copied()
                 .or_else(|| self.mark_prices.get(symbol).copied())
                 .unwrap_or(fill.price);
             let new_ema = ((alpha as i128 * fill.price as i128
-                + (10000 - alpha) as i128 * old_ema as i128) / 10000) as i64;
+                + (10000 - alpha) as i128 * old_ema as i128)
+                / 10000) as i64;
             self.mark_price_ema.insert(symbol.clone(), new_ema);
 
             // Blend with oracle price if available
@@ -422,10 +449,14 @@ impl AppState {
             return Err(AppError::Unauthorized("lot_size must be > 0".to_string()));
         }
         if config.min_notional <= 0 {
-            return Err(AppError::Unauthorized("min_notional must be > 0".to_string()));
+            return Err(AppError::Unauthorized(
+                "min_notional must be > 0".to_string(),
+            ));
         }
         if initial_mark_price <= 0 {
-            return Err(AppError::Unauthorized("initial_mark_price must be > 0".to_string()));
+            return Err(AppError::Unauthorized(
+                "initial_mark_price must be > 0".to_string(),
+            ));
         }
 
         let symbol = config.symbol.clone();
@@ -435,7 +466,8 @@ impl AppState {
 
         // Override mark price and EMA with initial_mark_price
         self.mark_prices.insert(symbol.clone(), initial_mark_price);
-        self.mark_price_ema.insert(symbol.clone(), initial_mark_price);
+        self.mark_price_ema
+            .insert(symbol.clone(), initial_mark_price);
 
         self.mark_globals_dirty();
 
@@ -470,9 +502,8 @@ impl AppState {
             commission_bps,
         )?;
         self.mark_globals_dirty(); // Staking state changed
-        self.pending_staking_events.push(
-            staking::StakingTxResult::ValidatorRegistered { operator, node_id },
-        );
+        self.pending_staking_events
+            .push(staking::StakingTxResult::ValidatorRegistered { operator, node_id });
         Ok(vec![])
     }
 
@@ -507,12 +538,8 @@ impl AppState {
         validator: String,
         amount: i64,
     ) -> Result<Vec<Fill>, AppError> {
-        self.staking.undelegate(
-            delegator.clone(),
-            validator.clone(),
-            amount,
-            self.timestamp,
-        )?;
+        self.staking
+            .undelegate(delegator.clone(), validator.clone(), amount, self.timestamp)?;
         self.mark_globals_dirty(); // Staking state changed
         let completion_time = self.timestamp + staking::UNSTAKE_DELAY_MS;
         self.pending_staking_events
@@ -635,7 +662,8 @@ impl AppState {
         let mark_price = self.mark_prices.get(&symbol).copied();
 
         // Process the oracle update
-        self.oracle.process_update(&symbol, sources, self.timestamp, mark_price)?;
+        self.oracle
+            .process_update(&symbol, sources, self.timestamp, mark_price)?;
 
         tracing::debug!(
             operator = %operator,
@@ -662,7 +690,9 @@ impl AppState {
         // Parse BLS public key
         if bls_pubkey.len() != 48 {
             return Err(AppError::Oracle(
-                crate::app::oracle::OracleError::InvalidSignature("Invalid BLS pubkey length".into()),
+                crate::app::oracle::OracleError::InvalidSignature(
+                    "Invalid BLS pubkey length".into(),
+                ),
             ));
         }
         let mut pk_arr = [0u8; 48];

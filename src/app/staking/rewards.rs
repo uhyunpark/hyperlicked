@@ -101,7 +101,15 @@ impl StakingState {
             .validators
             .iter()
             .filter(|(_, v)| v.pending_rewards > 0)
-            .map(|(op, v)| (op.clone(), v.pending_rewards, v.commission_bps, v.total_stake, v.self_stake))
+            .map(|(op, v)| {
+                (
+                    op.clone(),
+                    v.pending_rewards,
+                    v.commission_bps,
+                    v.total_stake,
+                    v.self_stake,
+                )
+            })
             .collect();
 
         for (operator, total_reward, commission_bps, total_stake, self_stake) in validator_rewards {
@@ -125,8 +133,8 @@ impl StakingState {
             let total_delegated: i64 = delegations.iter().map(|(_, a)| a).sum();
 
             // Delegator share of rewards (proportional to delegated stake)
-            let delegator_pool_share = (total_reward as i128 * total_delegated as i128
-                / total_stake as i128) as i64;
+            let delegator_pool_share =
+                (total_reward as i128 * total_delegated as i128 / total_stake as i128) as i64;
 
             // Apply commission
             let commission = (delegator_pool_share as i128 * commission_bps as i128 / 10000) as i64;
@@ -135,12 +143,9 @@ impl StakingState {
             // Distribute to delegators
             for (delegator, amount) in delegations {
                 if total_delegated > 0 {
-                    let share =
-                        (net_delegator_rewards as i128 * amount as i128 / total_delegated as i128)
-                            as i64;
-                    if let Some(del) =
-                        self.delegations.get_mut(&(delegator, operator.clone()))
-                    {
+                    let share = (net_delegator_rewards as i128 * amount as i128
+                        / total_delegated as i128) as i64;
+                    if let Some(del) = self.delegations.get_mut(&(delegator, operator.clone())) {
                         del.pending_rewards += share;
                     }
                 }
@@ -149,8 +154,8 @@ impl StakingState {
             // Validator keeps their self-stake share + commission
             if let Some(validator) = self.validators.get_mut(&operator) {
                 // Validator's share is proportional to self-stake
-                let self_stake_share = (total_reward as i128 * self_stake as i128
-                    / total_stake as i128) as i64;
+                let self_stake_share =
+                    (total_reward as i128 * self_stake as i128 / total_stake as i128) as i64;
                 // Reduce pending rewards (they were already added in distribute_rewards)
                 // and set to self_stake_share + commission
                 validator.pending_rewards = self_stake_share + commission;
@@ -210,7 +215,13 @@ mod tests {
         let mut state = StakingState::new();
         let v1 = String::from("v1");
         state
-            .register_validator(v1.clone(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                v1.clone(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
 
         // Add some pending rewards directly
@@ -230,7 +241,13 @@ mod tests {
         let v1 = String::from("v1");
         let d1 = String::from("d1");
         state
-            .register_validator(v1.clone(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                v1.clone(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
         state.delegate(d1.clone(), v1.clone(), 1000_00).unwrap();
 

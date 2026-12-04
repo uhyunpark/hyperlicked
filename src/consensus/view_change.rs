@@ -43,7 +43,10 @@ impl ViewChangeCollector {
     }
 
     /// Create a new collector with signature verification enabled
-    pub fn with_validators(quorum: usize, validator_pubkeys: HashMap<NodeId, BlsPublicKey>) -> Self {
+    pub fn with_validators(
+        quorum: usize,
+        validator_pubkeys: HashMap<NodeId, BlsPublicKey>,
+    ) -> Self {
         Self {
             view_changes: HashMap::new(),
             quorum,
@@ -99,10 +102,7 @@ impl ViewChangeCollector {
 
     /// Get current count of ViewChanges for a target view
     pub fn count(&self, view: View) -> usize {
-        self.view_changes
-            .get(&view)
-            .map(|m| m.len())
-            .unwrap_or(0)
+        self.view_changes.get(&view).map(|m| m.len()).unwrap_or(0)
     }
 
     /// Prune old view change data below a certain view
@@ -160,8 +160,8 @@ pub fn validate_view_change_with_sig(
         return Err(ViewChangeError::InvalidSignature);
     }
 
-    let sig = BlsSignature::from_slice(&vc.signature)
-        .map_err(|_| ViewChangeError::InvalidSignature)?;
+    let sig =
+        BlsSignature::from_slice(&vc.signature).map_err(|_| ViewChangeError::InvalidSignature)?;
 
     let signing_data = vc.signing_data();
     if !pubkey.verify(&signing_data, &sig) {

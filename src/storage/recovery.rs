@@ -45,7 +45,9 @@ pub fn recover_from_storage<S: PersistentStore>(store: &S) -> anyhow::Result<Rec
 
     tracing::info!(
         snapshot_height,
-        blocks_to_replay = consensus_state.committed_height.saturating_sub(snapshot_height),
+        blocks_to_replay = consensus_state
+            .committed_height
+            .saturating_sub(snapshot_height),
         "Loaded app snapshot"
     );
 

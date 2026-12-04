@@ -2,8 +2,8 @@
 //!
 //! Fluent builders for creating test transactions.
 
-use hyperlicked::app::{MarketConfig, OrderType, Side, Transaction, TriggerType};
 use hyperlicked::app::staking::{Evidence, EvidenceType};
+use hyperlicked::app::{MarketConfig, OrderType, Side, Transaction, TriggerType};
 use hyperlicked::crypto::bls::BlsSecretKey;
 use hyperlicked::types::Certificate;
 
@@ -312,8 +312,8 @@ impl ValidatorBuilder {
             operator: operator.into(),
             node_id,
             bls_pubkey: vec![0u8; 48], // Dummy BLS pubkey
-            self_stake: 10_000_000,     // $100k default
-            commission_bps: 1000,       // 10% default
+            self_stake: 10_000_000,    // $100k default
+            commission_bps: 1000,      // 10% default
         }
     }
 

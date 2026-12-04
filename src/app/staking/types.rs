@@ -82,8 +82,10 @@ impl ValidatorInfo {
 
     /// Check if validator can be in active set
     pub fn can_be_active(&self) -> bool {
-        matches!(self.status, ValidatorStatus::Active | ValidatorStatus::Inactive)
-            && self.self_stake >= MIN_SELF_STAKE
+        matches!(
+            self.status,
+            ValidatorStatus::Active | ValidatorStatus::Inactive
+        ) && self.self_stake >= MIN_SELF_STAKE
     }
 
     /// Reset epoch-specific counters

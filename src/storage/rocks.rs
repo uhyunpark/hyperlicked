@@ -127,9 +127,7 @@ impl RocksDbStore {
         let mut batch = WriteBatch::default();
         let mut count = 0u64;
 
-        let iter = self
-            .db
-            .iterator_cf(cf_height, rocksdb::IteratorMode::Start);
+        let iter = self.db.iterator_cf(cf_height, rocksdb::IteratorMode::Start);
 
         for item in iter {
             let (key, hash_bytes) = item?;
@@ -350,7 +348,12 @@ impl PersistentStore for RocksDbStore {
         RocksDbStore::save_candles_batch(self, entries)
     }
 
-    fn load_candles(&self, symbol: &str, interval_str: &str, limit: usize) -> anyhow::Result<Vec<Candle>> {
+    fn load_candles(
+        &self,
+        symbol: &str,
+        interval_str: &str,
+        limit: usize,
+    ) -> anyhow::Result<Vec<Candle>> {
         RocksDbStore::load_candles(self, symbol, interval_str, limit)
     }
 }

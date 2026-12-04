@@ -25,8 +25,8 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::info;
 
-use hyperlicked::api::{create_router_with_store, AssetCtxData, SharedState, WebSocketHandler};
 use hyperlicked::api::state::PriceLevel;
+use hyperlicked::api::{create_router_with_store, AssetCtxData, SharedState, WebSocketHandler};
 use hyperlicked::app::candles::ALL_INTERVALS;
 use hyperlicked::app::market_maker::{MarketMakerConfig, MarketMakerState};
 use hyperlicked::app::oracle::{FetcherConfig, OracleConfig, OracleFetcher};
@@ -46,7 +46,7 @@ async fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::from_default_env()
-                .add_directive("info".parse().unwrap())
+                .add_directive("info".parse().unwrap()),
         )
         .with_target(true)
         .init();
@@ -112,7 +112,8 @@ async fn main() -> Result<()> {
                 match store.load_candles(symbol, interval.as_str(), 10_000) {
                     Ok(candles) => {
                         candle_count += candles.len();
-                        app.candle_manager_mut().load_candles(symbol, *interval, candles);
+                        app.candle_manager_mut()
+                            .load_candles(symbol, *interval, candles);
                     }
                     Err(e) => {
                         tracing::warn!(symbol, interval = interval.as_str(), error = %e, "Failed to load candles");
@@ -156,31 +157,50 @@ async fn main() -> Result<()> {
         app_state.oracle_mut().set_enabled(true);
         // Configure oracle for BTC-USDT with relaxed settings for dev
         // High deviation allowed because mark price starts at $50k but real BTC is ~$100k+
-        app_state.oracle_mut().set_config("BTC-USDT", OracleConfig {
-            max_staleness_ms: 10_000,   // 10 seconds (more lenient)
-            min_sources: 1,              // Accept even 1 source in dev
-            max_deviation_bps: 10000,    // 100% deviation allowed (dev mode only!)
-            fallback_to_mark: true,
-        });
+        app_state.oracle_mut().set_config(
+            "BTC-USDT",
+            OracleConfig {
+                max_staleness_ms: 10_000, // 10 seconds (more lenient)
+                min_sources: 1,           // Accept even 1 source in dev
+                max_deviation_bps: 10000, // 100% deviation allowed (dev mode only!)
+                fallback_to_mark: true,
+            },
+        );
         info!("Oracle system enabled via ORACLE_ENABLED env var");
     }
 
     let shared_state = SharedState::new(app_state);
 
     println!("Configuration:");
-    println!("  Mode: {} {}", config.mode, if config.mode.is_dev() { "(faucet enabled)" } else { "" });
+    println!(
+        "  Mode: {} {}",
+        config.mode,
+        if config.mode.is_dev() {
+            "(faucet enabled)"
+        } else {
+            ""
+        }
+    );
     println!("  Role: {}", config.node_role);
     println!("  Port: {}", port);
     println!("  Block time: {}ms", config.block_time_ms);
     println!("  Log blocks: {}", config.log_all_blocks);
     if config.mode.is_dev() {
-        println!("  Faucet: ${:.2} per account", config.faucet_amount as f64 / 100.0);
+        println!(
+            "  Faucet: ${:.2} per account",
+            config.faucet_amount as f64 / 100.0
+        );
     }
     if config.data_dir.is_some() {
-        println!("  Storage: {} (snapshot every {} blocks)",
+        println!(
+            "  Storage: {} (snapshot every {} blocks)",
             config.data_dir.as_ref().unwrap(),
-            config.snapshot_interval);
-        println!("  Recovered: height={}, view={}", initial_height, initial_view);
+            config.snapshot_interval
+        );
+        println!(
+            "  Recovered: height={}, view={}",
+            initial_height, initial_view
+        );
     } else {
         println!("  Storage: in-memory (no persistence)");
     }
@@ -192,8 +212,22 @@ async fn main() -> Result<()> {
         let symbols: Vec<_> = app.market_configs().keys().cloned().collect();
         println!("  Markets: {}", symbols.join(", "));
     }
-    println!("  Oracle: {}", if config.oracle_enabled { "enabled" } else { "disabled" });
-    println!("  Market Maker: {}", if config.mm_enabled { "enabled" } else { "disabled" });
+    println!(
+        "  Oracle: {}",
+        if config.oracle_enabled {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+    println!(
+        "  Market Maker: {}",
+        if config.mm_enabled {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
     println!();
 
     // Create router with CORS
@@ -203,8 +237,9 @@ async fn main() -> Result<()> {
         .allow_headers(Any);
 
     // Cast store to dyn PersistentStore for the router
-    let store_dyn: Option<Arc<dyn PersistentStore + Send + Sync>> =
-        store.clone().map(|s| s as Arc<dyn PersistentStore + Send + Sync>);
+    let store_dyn: Option<Arc<dyn PersistentStore + Send + Sync>> = store
+        .clone()
+        .map(|s| s as Arc<dyn PersistentStore + Send + Sync>);
 
     let app = create_router_with_store(shared_state.clone(), store_dyn)
         .layer(cors)
@@ -216,13 +251,20 @@ async fn main() -> Result<()> {
         let consensus_state = shared_state.clone();
         let consensus_store = store.clone();
         tokio::spawn(async move {
-            run_consensus_loop(consensus_state, consensus_store, initial_height, initial_view).await;
+            run_consensus_loop(
+                consensus_state,
+                consensus_store,
+                initial_height,
+                initial_view,
+            )
+            .await;
         });
     } else {
         // RPC node: run sync client to follow validators
         let sync_state = shared_state.clone();
-        let sync_store: Option<Arc<dyn PersistentStore + Send + Sync>> =
-            store.clone().map(|s| s as Arc<dyn PersistentStore + Send + Sync>);
+        let sync_store: Option<Arc<dyn PersistentStore + Send + Sync>> = store
+            .clone()
+            .map(|s| s as Arc<dyn PersistentStore + Send + Sync>);
         let sync_config = ActiveSyncConfig {
             peers: config.peers.clone(),
             poll_interval: Duration::from_millis(config.sync_poll_interval_ms),
@@ -273,7 +315,11 @@ async fn main() -> Result<()> {
     let listener = tokio::net::TcpListener::bind(addr).await?;
     // Use into_make_service_with_connect_info to provide ConnectInfo<SocketAddr>
     // to the rate limiter middleware which needs client IP addresses
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await?;
 
     Ok(())
 }
@@ -351,7 +397,15 @@ async fn run_consensus_loop(
 
             // Execute block (processes mempool transactions)
             let exec_start = std::time::Instant::now();
-            let (app_hash, fills, order_updates, deposits, adl_events, funding_events, liquidation_events) = {
+            let (
+                app_hash,
+                fills,
+                order_updates,
+                deposits,
+                adl_events,
+                funding_events,
+                liquidation_events,
+            ) = {
                 let mut app = state.app.write().await;
                 // Reset daily stats at day boundary (before processing)
                 app.maybe_reset_daily_stats(block.timestamp);
@@ -362,7 +416,15 @@ async fn run_consensus_loop(
                 let adl_events = app.take_pending_adl_events();
                 let funding_events = app.take_pending_funding();
                 let liquidation_events = app.take_pending_liquidations();
-                (hash, fills, order_updates, deposits, adl_events, funding_events, liquidation_events)
+                (
+                    hash,
+                    fills,
+                    order_updates,
+                    deposits,
+                    adl_events,
+                    funding_events,
+                    liquidation_events,
+                )
             };
             let exec_time = exec_start.elapsed();
 
@@ -377,7 +439,7 @@ async fn run_consensus_loop(
             // Persist block and consensus state (if storage enabled)
             if let Some(ref store) = store {
                 let consensus_state = ConsensusState {
-                    high_qc: None,      // Simplified: not tracking QCs in server mode
+                    high_qc: None, // Simplified: not tracking QCs in server mode
                     locked_qc: None,
                     voted_views: vec![], // Simplified: not tracking votes
                     current_view: view,
@@ -409,11 +471,17 @@ async fn run_consensus_loop(
                     if !dirty.is_empty() {
                         let mut batch = Vec::with_capacity(dirty.len());
                         for (symbol, interval, timestamp) in &dirty {
-                            if let Some(candle) = app.candle_manager_mut().get_candle(symbol, *interval, *timestamp) {
-                                let key = RocksDbStore::candle_key(symbol, interval.as_str(), *timestamp);
+                            if let Some(candle) = app
+                                .candle_manager_mut()
+                                .get_candle(symbol, *interval, *timestamp)
+                            {
+                                let key =
+                                    RocksDbStore::candle_key(symbol, interval.as_str(), *timestamp);
                                 match serde_json::to_vec(candle) {
                                     Ok(value) => batch.push((key, value)),
-                                    Err(e) => tracing::warn!(error = %e, "Failed to serialize candle"),
+                                    Err(e) => {
+                                        tracing::warn!(error = %e, "Failed to serialize candle")
+                                    }
                                 }
                             }
                         }
@@ -448,21 +516,24 @@ async fn run_consensus_loop(
                 let maker_fee = (fill.price * fill.size / 100_000_000) * 2 / 10000; // 0.02%
                 let taker_fee = (fill.price * fill.size / 100_000_000) * 5 / 10000; // 0.05%
 
-                state.users.notify_fill(
-                    &fill.maker,
-                    &fill.taker,
-                    &fill.symbol,
-                    &fill.maker_order_id,
-                    &fill.taker_order_id,
-                    None,  // maker_cloid - TODO: add when Order supports cloid
-                    None,  // taker_cloid - TODO: add when Order supports cloid
-                    side,
-                    fill.price,
-                    fill.size,
-                    maker_fee,
-                    taker_fee,
-                    block.timestamp,
-                ).await;
+                state
+                    .users
+                    .notify_fill(
+                        &fill.maker,
+                        &fill.taker,
+                        &fill.symbol,
+                        &fill.maker_order_id,
+                        &fill.taker_order_id,
+                        None, // maker_cloid - TODO: add when Order supports cloid
+                        None, // taker_cloid - TODO: add when Order supports cloid
+                        side,
+                        fill.price,
+                        fill.size,
+                        maker_fee,
+                        taker_fee,
+                        block.timestamp,
+                    )
+                    .await;
 
                 // Also broadcast public trade event
                 WebSocketHandler::broadcast_trade(
@@ -499,26 +570,32 @@ async fn run_consensus_loop(
                         available_margin
                     };
                     let leverage = if margin > 0 { notional / margin } else { 1 };
-                    state.users.notify_position_update(
-                        &fill.maker,
-                        &fill.symbol,
-                        pos.size,
-                        pos.entry_price,
-                        mark_price,
-                        unrealized_pnl,
-                        liquidation_price,
-                        margin,
-                        leverage,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_position_update(
+                            &fill.maker,
+                            &fill.symbol,
+                            pos.size,
+                            pos.entry_price,
+                            mark_price,
+                            unrealized_pnl,
+                            liquidation_price,
+                            margin,
+                            leverage,
+                            block.timestamp,
+                        )
+                        .await;
 
-                    state.users.notify_balance_update(
-                        &fill.maker,
-                        account.balance,
-                        account.balance,
-                        account.locked,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_balance_update(
+                            &fill.maker,
+                            account.balance,
+                            account.balance,
+                            account.locked,
+                            block.timestamp,
+                        )
+                        .await;
                 }
 
                 // Taker position/balance update
@@ -541,54 +618,66 @@ async fn run_consensus_loop(
                         available_margin
                     };
                     let leverage = if margin > 0 { notional / margin } else { 1 };
-                    state.users.notify_position_update(
-                        &fill.taker,
-                        &fill.symbol,
-                        pos.size,
-                        pos.entry_price,
-                        mark_price,
-                        unrealized_pnl,
-                        liquidation_price,
-                        margin,
-                        leverage,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_position_update(
+                            &fill.taker,
+                            &fill.symbol,
+                            pos.size,
+                            pos.entry_price,
+                            mark_price,
+                            unrealized_pnl,
+                            liquidation_price,
+                            margin,
+                            leverage,
+                            block.timestamp,
+                        )
+                        .await;
 
-                    state.users.notify_balance_update(
-                        &fill.taker,
-                        account.balance,
-                        account.balance,
-                        account.locked,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_balance_update(
+                            &fill.taker,
+                            account.balance,
+                            account.balance,
+                            account.locked,
+                            block.timestamp,
+                        )
+                        .await;
                 }
             }
 
             // Emit user events for order updates
             for order_update in &order_updates {
-                state.users.notify_order_update(
-                    &order_update.trader,
-                    &order_update.order_id,
-                    &order_update.symbol,
-                    &order_update.status,
-                    order_update.filled,
-                    order_update.remaining,
-                    block.timestamp,
-                ).await;
-
-                // Emit orderClosed event for completed orders
-                if order_update.status == "filled" || order_update.status == "cancelled" {
-                    state.users.notify_order_closed(
+                state
+                    .users
+                    .notify_order_update(
                         &order_update.trader,
                         &order_update.order_id,
                         &order_update.symbol,
-                        &order_update.side,
-                        order_update.price,
-                        order_update.original_size,
-                        order_update.filled,
                         &order_update.status,
+                        order_update.filled,
+                        order_update.remaining,
                         block.timestamp,
-                    ).await;
+                    )
+                    .await;
+
+                // Emit orderClosed event for completed orders
+                if order_update.status == "filled" || order_update.status == "cancelled" {
+                    state
+                        .users
+                        .notify_order_closed(
+                            &order_update.trader,
+                            &order_update.order_id,
+                            &order_update.symbol,
+                            &order_update.side,
+                            order_update.price,
+                            order_update.original_size,
+                            order_update.filled,
+                            &order_update.status,
+                            block.timestamp,
+                        )
+                        .await;
                 }
             }
 
@@ -596,34 +685,42 @@ async fn run_consensus_loop(
             for deposit in &deposits {
                 let app = state.app.read().await;
                 if let Some(account) = app.account(&deposit.trader) {
-                    state.users.notify_balance_update(
-                        &deposit.trader,
-                        account.balance,
-                        account.balance, // available = balance (simplified)
-                        account.locked,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_balance_update(
+                            &deposit.trader,
+                            account.balance,
+                            account.balance, // available = balance (simplified)
+                            account.locked,
+                            block.timestamp,
+                        )
+                        .await;
                 }
             }
 
             // Emit user events for ADL (auto-deleveraging)
             for adl_event in &adl_events {
-                state.users.notify_adl(
-                    &adl_event.address,
-                    &adl_event.symbol,
-                    adl_event.size_reduced,
-                    adl_event.close_price,
-                    adl_event.realized_pnl,
-                    &adl_event.triggering_liquidation,
-                    adl_event.timestamp,
-                ).await;
+                state
+                    .users
+                    .notify_adl(
+                        &adl_event.address,
+                        &adl_event.symbol,
+                        adl_event.size_reduced,
+                        adl_event.close_price,
+                        adl_event.realized_pnl,
+                        &adl_event.triggering_liquidation,
+                        adl_event.timestamp,
+                    )
+                    .await;
 
                 // Also send position update after ADL
                 let app = state.app.read().await;
                 if let Some(account) = app.account(&adl_event.address) {
                     let pos = account.position(&adl_event.symbol);
                     // Use close price as fallback if no mark price set (avoids sending 0)
-                    let mark_price = app.mark_price(&adl_event.symbol).unwrap_or(adl_event.close_price);
+                    let mark_price = app
+                        .mark_price(&adl_event.symbol)
+                        .unwrap_or(adl_event.close_price);
                     let unrealized_pnl = pos.unrealized_pnl(mark_price);
                     let available_margin = account.balance + account.locked;
                     let liquidation_price = pos.liquidation_price(available_margin, 500);
@@ -641,58 +738,70 @@ async fn run_consensus_loop(
                         available_margin
                     };
                     let leverage = if margin > 0 { notional / margin } else { 1 };
-                    state.users.notify_position_update(
-                        &adl_event.address,
-                        &adl_event.symbol,
-                        pos.size,
-                        pos.entry_price,
-                        mark_price,
-                        unrealized_pnl,
-                        liquidation_price,
-                        margin,
-                        leverage,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_position_update(
+                            &adl_event.address,
+                            &adl_event.symbol,
+                            pos.size,
+                            pos.entry_price,
+                            mark_price,
+                            unrealized_pnl,
+                            liquidation_price,
+                            margin,
+                            leverage,
+                            block.timestamp,
+                        )
+                        .await;
                 }
             }
 
             // Emit user events for funding payments
             for funding_result in &funding_events {
                 for user_payment in &funding_result.user_payments {
-                    state.users.notify_funding_payment(
-                        &user_payment.address,
-                        &user_payment.symbol,
-                        user_payment.payment,
-                        user_payment.position_size,
-                        user_payment.funding_rate_bps,
-                        user_payment.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_funding_payment(
+                            &user_payment.address,
+                            &user_payment.symbol,
+                            user_payment.payment,
+                            user_payment.position_size,
+                            user_payment.funding_rate_bps,
+                            user_payment.timestamp,
+                        )
+                        .await;
 
                     // Also send balance update after funding
                     let app = state.app.read().await;
                     if let Some(account) = app.account(&user_payment.address) {
-                        state.users.notify_balance_update(
-                            &user_payment.address,
-                            account.balance,
-                            account.balance,
-                            account.locked,
-                            block.timestamp,
-                        ).await;
+                        state
+                            .users
+                            .notify_balance_update(
+                                &user_payment.address,
+                                account.balance,
+                                account.balance,
+                                account.locked,
+                                block.timestamp,
+                            )
+                            .await;
                     }
                 }
             }
 
             // Emit user events for liquidations
             for liq in &liquidation_events {
-                state.users.notify_liquidated(
-                    &liq.address,
-                    &liq.symbol,
-                    liq.size,
-                    liq.price,
-                    liq.pnl,
-                    liq.was_long,
-                    block.timestamp,
-                ).await;
+                state
+                    .users
+                    .notify_liquidated(
+                        &liq.address,
+                        &liq.symbol,
+                        liq.size,
+                        liq.price,
+                        liq.pnl,
+                        liq.was_long,
+                        block.timestamp,
+                    )
+                    .await;
 
                 // Send position update (position closed) and balance update
                 let app = state.app.read().await;
@@ -718,26 +827,32 @@ async fn run_consensus_loop(
                         available_margin
                     };
                     let leverage = if margin > 0 { notional / margin } else { 0 };
-                    state.users.notify_position_update(
-                        &liq.address,
-                        &liq.symbol,
-                        pos.size,
-                        pos.entry_price,
-                        mark_price,
-                        unrealized_pnl,
-                        liquidation_price,
-                        margin,
-                        leverage,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_position_update(
+                            &liq.address,
+                            &liq.symbol,
+                            pos.size,
+                            pos.entry_price,
+                            mark_price,
+                            unrealized_pnl,
+                            liquidation_price,
+                            margin,
+                            leverage,
+                            block.timestamp,
+                        )
+                        .await;
 
-                    state.users.notify_balance_update(
-                        &liq.address,
-                        account.balance,
-                        account.balance,
-                        account.locked,
-                        block.timestamp,
-                    ).await;
+                    state
+                        .users
+                        .notify_balance_update(
+                            &liq.address,
+                            account.balance,
+                            account.balance,
+                            account.locked,
+                            block.timestamp,
+                        )
+                        .await;
                 }
             }
 
@@ -757,33 +872,42 @@ async fn run_consensus_loop(
                                 hyperlicked::app::trigger::TriggerType::StopLoss => "sl",
                                 hyperlicked::app::trigger::TriggerType::TakeProfit => "tp",
                             };
-                            state.users.notify_trigger_placed(
-                                &event.trader,
-                                &event.id,
-                                &event.symbol,
-                                trigger_type,
-                                order.trigger_price,
-                                order.size,
-                                event.timestamp,
-                            ).await;
+                            state
+                                .users
+                                .notify_trigger_placed(
+                                    &event.trader,
+                                    &event.id,
+                                    &event.symbol,
+                                    trigger_type,
+                                    order.trigger_price,
+                                    order.size,
+                                    event.timestamp,
+                                )
+                                .await;
                         }
                     }
                     TriggerEventType::Triggered { order_id } => {
-                        state.users.notify_trigger_triggered(
-                            &event.trader,
-                            &event.id,
-                            &event.symbol,
-                            order_id,
-                            event.timestamp,
-                        ).await;
+                        state
+                            .users
+                            .notify_trigger_triggered(
+                                &event.trader,
+                                &event.id,
+                                &event.symbol,
+                                order_id,
+                                event.timestamp,
+                            )
+                            .await;
                     }
                     TriggerEventType::Cancelled => {
-                        state.users.notify_trigger_cancelled(
-                            &event.trader,
-                            &event.id,
-                            &event.symbol,
-                            event.timestamp,
-                        ).await;
+                        state
+                            .users
+                            .notify_trigger_cancelled(
+                                &event.trader,
+                                &event.id,
+                                &event.symbol,
+                                event.timestamp,
+                            )
+                            .await;
                     }
                     TriggerEventType::Failed { reason: _ } => {
                         // Currently no specific event for failures - could add later
@@ -810,14 +934,22 @@ async fn run_consensus_loop(
                 for symbol in &symbols {
                     // Orderbook update
                     if let Some(book) = app.orderbook(symbol) {
-                        let bids: Vec<PriceLevel> = book.bid_levels(20).iter().map(|l| PriceLevel {
-                            price: l.price,
-                            size: l.size,
-                        }).collect();
-                        let asks: Vec<PriceLevel> = book.ask_levels(20).iter().map(|l| PriceLevel {
-                            price: l.price,
-                            size: l.size,
-                        }).collect();
+                        let bids: Vec<PriceLevel> = book
+                            .bid_levels(20)
+                            .iter()
+                            .map(|l| PriceLevel {
+                                price: l.price,
+                                size: l.size,
+                            })
+                            .collect();
+                        let asks: Vec<PriceLevel> = book
+                            .ask_levels(20)
+                            .iter()
+                            .map(|l| PriceLevel {
+                                price: l.price,
+                                size: l.size,
+                            })
+                            .collect();
                         if first_best_bid.is_none() {
                             first_best_bid = bids.first().map(|l| l.price);
                             first_best_ask = asks.first().map(|l| l.price);
@@ -846,7 +978,9 @@ async fn run_consensus_loop(
                         symbol: symbol.to_string(),
                         mark_price: app.mark_price(symbol).unwrap_or(0),
                         oracle_price: app.oracle_price(symbol),
-                        mid_price: app.mid_price(symbol).unwrap_or(app.mark_price(symbol).unwrap_or(0)),
+                        mid_price: app
+                            .mid_price(symbol)
+                            .unwrap_or(app.mark_price(symbol).unwrap_or(0)),
                         funding_rate: funding_rate_1m,
                         premium: app.premium(symbol).unwrap_or(0),
                         open_interest: app.get_open_interest(symbol),
@@ -1009,7 +1143,10 @@ async fn run_market_maker_loop(state: SharedState) {
             }
         }
     }
-    info!(accounts = mm.config().total_accounts(), "MM deposits queued");
+    info!(
+        accounts = mm.config().total_accounts(),
+        "MM deposits queued"
+    );
 
     // Wait for deposits to be processed - verify at least one account has balance
     let sample_address = mm.addresses()[0].to_string();
@@ -1147,5 +1284,11 @@ async fn run_rpc_sync_loop(
 
     let mut sync_client = ActiveSyncClient::new(sync_config);
     // Pass the state corruption flag so sync can expose Byzantine detection via API
-    sync_client.run(state.app.clone(), store, Some(state.state_corrupted.clone())).await;
+    sync_client
+        .run(
+            state.app.clone(),
+            store,
+            Some(state.state_corrupted.clone()),
+        )
+        .await;
 }

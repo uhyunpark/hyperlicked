@@ -91,7 +91,13 @@ impl StakingState {
             return Err(StakingError::NodeIdAlreadyRegistered);
         }
 
-        let validator = ValidatorInfo::new(operator.clone(), node_id, bls_pubkey, self_stake, commission_bps);
+        let validator = ValidatorInfo::new(
+            operator.clone(),
+            node_id,
+            bls_pubkey,
+            self_stake,
+            commission_bps,
+        );
         self.validators.insert(operator.clone(), validator);
         self.node_to_operator.insert(node_id, operator);
         self.total_staked += self_stake;
@@ -269,15 +275,15 @@ impl StakingState {
         });
 
         // Take top N
-        let active: Vec<_> = validators
-            .into_iter()
-            .take(MAX_ACTIVE_VALIDATORS)
-            .collect();
+        let active: Vec<_> = validators.into_iter().take(MAX_ACTIVE_VALIDATORS).collect();
 
         ValidatorSetUpdate {
             node_ids: active.iter().map(|v| v.node_id).collect(),
             bls_pubkeys: active.iter().map(|v| v.bls_pubkey.clone()).collect(),
-            stakes: active.iter().map(|v| (v.node_id, v.total_stake as u64)).collect(),
+            stakes: active
+                .iter()
+                .map(|v| (v.node_id, v.total_stake as u64))
+                .collect(),
         }
     }
 
@@ -428,14 +434,18 @@ mod tests {
             .unwrap();
 
         // Delegate
-        state.delegate("delegator".into(), "validator".into(), 1000_00).unwrap();
+        state
+            .delegate("delegator".into(), "validator".into(), 1000_00)
+            .unwrap();
 
         let val = state.get_validator(&"validator".into()).unwrap();
         assert_eq!(val.total_stake, MIN_SELF_STAKE + 1000_00);
         assert_eq!(state.total_staked, MIN_SELF_STAKE + 1000_00);
 
         // Undelegate
-        state.undelegate("delegator".into(), "validator".into(), 500_00, 0).unwrap();
+        state
+            .undelegate("delegator".into(), "validator".into(), 500_00, 0)
+            .unwrap();
 
         let val = state.get_validator(&"validator".into()).unwrap();
         assert_eq!(val.total_stake, MIN_SELF_STAKE + 500_00);
@@ -447,7 +457,13 @@ mod tests {
 
         // Register validators with different stakes
         state
-            .register_validator("low".into(), test_node_id(1), test_bls_key(), MIN_SELF_STAKE, 500)
+            .register_validator(
+                "low".into(),
+                test_node_id(1),
+                test_bls_key(),
+                MIN_SELF_STAKE,
+                500,
+            )
             .unwrap();
         state
             .register_validator(

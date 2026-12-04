@@ -400,7 +400,9 @@ impl AppState {
     ///
     /// Returns the validator set update from the most recent epoch transition.
     /// Used by consensus layer to update its validator configuration.
-    pub fn take_pending_validator_update(&mut self) -> Option<crate::app::staking::ValidatorSetUpdate> {
+    pub fn take_pending_validator_update(
+        &mut self,
+    ) -> Option<crate::app::staking::ValidatorSetUpdate> {
         self.pending_validator_update.take()
     }
 
@@ -474,7 +476,8 @@ impl AppState {
     /// - Oracle price is stale or unavailable
     /// - Oracle price deviates too much from mark (circuit breaker)
     pub fn index_price(&self, symbol: &str) -> Option<Price> {
-        self.oracle.get_price(symbol, self.mark_prices.get(symbol).copied())
+        self.oracle
+            .get_price(symbol, self.mark_prices.get(symbol).copied())
     }
 
     /// Get oracle state (read-only)
@@ -518,7 +521,10 @@ impl AppState {
     pub fn record_fill_volume(&mut self, symbol: &str, size: Size, price: Price) {
         *self.day_volume.entry(symbol.to_string()).or_insert(0) += size.abs();
         let notional = (size.abs() as i128 * price as i128 / 100_000_000) as i64; // Convert to cents
-        *self.day_notional_volume.entry(symbol.to_string()).or_insert(0) += notional;
+        *self
+            .day_notional_volume
+            .entry(symbol.to_string())
+            .or_insert(0) += notional;
     }
 
     /// Get mid price (average of best bid and ask)

@@ -5,8 +5,8 @@
 use crate::app::{
     orderbook::{Fill, Side},
     trigger::{
-        determine_trigger_condition, determine_trigger_side, validate_trigger_price,
-        Cloid, TriggerError, TriggerEvent, TriggerEventType, TriggerOrder, TriggerOrderId,
+        determine_trigger_condition, determine_trigger_side, validate_trigger_price, Cloid,
+        TriggerError, TriggerEvent, TriggerEventType, TriggerOrder, TriggerOrderId,
         TriggerOrderStatus, TriggerType,
     },
     Address, OrderType, Symbol, Transaction,
@@ -245,7 +245,11 @@ impl AppState {
     }
 
     /// Execute a single triggered order
-    fn execute_trigger(&mut self, trigger_id: &TriggerOrderId, mark_price: Price) -> Option<Vec<Fill>> {
+    fn execute_trigger(
+        &mut self,
+        trigger_id: &TriggerOrderId,
+        mark_price: Price,
+    ) -> Option<Vec<Fill>> {
         // Get order details (clone to avoid borrow issues)
         let order = self.trigger_orders.get(trigger_id)?.clone();
 
@@ -334,7 +338,10 @@ impl AppState {
         }
 
         // Get the order ID from the fills (if any)
-        let order_id = fills.first().map(|f| f.maker_order_id.clone()).unwrap_or_default();
+        let order_id = fills
+            .first()
+            .map(|f| f.maker_order_id.clone())
+            .unwrap_or_default();
 
         // Emit triggered event
         self.pending_trigger_events.push(TriggerEvent {

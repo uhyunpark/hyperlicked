@@ -173,8 +173,15 @@ impl TcpNetwork {
             let gossip_state = self.gossip_state.clone();
 
             tokio::spawn(async move {
-                connect_to_peer(peer_id, addr, peers, incoming_tx, handshake_config, gossip_state)
-                    .await;
+                connect_to_peer(
+                    peer_id,
+                    addr,
+                    peers,
+                    incoming_tx,
+                    handshake_config,
+                    gossip_state,
+                )
+                .await;
             });
         }
 
@@ -192,10 +199,7 @@ impl TcpNetwork {
                 .map_err(|_| anyhow!("Failed to send to peer"))?;
             Ok(())
         } else {
-            Err(anyhow!(
-                "Peer {} not connected",
-                hash_short(&to)
-            ))
+            Err(anyhow!("Peer {} not connected", hash_short(&to)))
         }
     }
 
@@ -354,13 +358,14 @@ async fn handle_connection(
     let (mut read_half, mut write_half) = stream.into_split();
 
     // Perform authenticated handshake (CRITICAL-6)
-    let handshake_result = match handshake_inbound(&mut read_half, &mut write_half, &handshake_config).await {
-        Ok(result) => result,
-        Err(e) => {
-            warn!(error = %e, "Inbound handshake failed - rejecting connection");
-            return;
-        }
-    };
+    let handshake_result =
+        match handshake_inbound(&mut read_half, &mut write_half, &handshake_config).await {
+            Ok(result) => result,
+            Err(e) => {
+                warn!(error = %e, "Inbound handshake failed - rejecting connection");
+                return;
+            }
+        };
 
     let peer_id = handshake_result.peer_id;
 
@@ -444,7 +449,14 @@ async fn handle_connection(
                         if let Some(inner) = gossip_state.receive(gossip_msg) {
                             // New message - deliver and maybe relay
                             let relay = gossip_msg.should_relay();
-                            (Some(inner), if relay { Some(gossip_msg.clone()) } else { None })
+                            (
+                                Some(inner),
+                                if relay {
+                                    Some(gossip_msg.clone())
+                                } else {
+                                    None
+                                },
+                            )
                         } else {
                             // Duplicate - drop
                             debug!(
@@ -499,7 +511,12 @@ async fn relay_gossip_message(
     drop(peers_guard);
 
     // Select fanout peers, excluding sender
-    let selected = select_gossip_peers(&peer_ids, &relayed.msg_id, gossip_state.fanout(), Some(from));
+    let selected = select_gossip_peers(
+        &peer_ids,
+        &relayed.msg_id,
+        gossip_state.fanout(),
+        Some(from),
+    );
 
     if selected.is_empty() {
         return;
@@ -557,7 +574,9 @@ async fn connect_to_peer(
                     &mut write_half,
                     &handshake_config,
                     &peer_id,
-                ).await {
+                )
+                .await
+                {
                     Ok(result) => result,
                     Err(e) => {
                         warn!(
@@ -653,7 +672,11 @@ async fn connect_to_peer(
                                             let relay = gossip_msg.should_relay();
                                             (
                                                 Some(inner),
-                                                if relay { Some(gossip_msg.clone()) } else { None },
+                                                if relay {
+                                                    Some(gossip_msg.clone())
+                                                } else {
+                                                    None
+                                                },
                                             )
                                         } else {
                                             debug!(
@@ -673,8 +696,13 @@ async fn connect_to_peer(
                                 }
 
                                 if let Some(gossip_msg) = should_relay {
-                                    relay_gossip_message(&gossip_msg, &peer_id, &peers, &gossip_state)
-                                        .await;
+                                    relay_gossip_message(
+                                        &gossip_msg,
+                                        &peer_id,
+                                        &peers,
+                                        &gossip_state,
+                                    )
+                                    .await;
                                 }
                             }
                             Err(e) => {

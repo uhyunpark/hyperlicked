@@ -54,7 +54,9 @@ async fn main() -> Result<()> {
     }
 
     // Check if BLS is enabled via environment
-    let enable_bls = std::env::var("ENABLE_BLS").map(|v| v == "1").unwrap_or(false);
+    let enable_bls = std::env::var("ENABLE_BLS")
+        .map(|v| v == "1")
+        .unwrap_or(false);
 
     println!("╔════════════════════════════════════════╗");
     println!("║   Hyperliquid-RS Multi-Node v0.1.0     ║");

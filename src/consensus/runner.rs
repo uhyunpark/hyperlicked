@@ -80,10 +80,7 @@ pub struct ConsensusRunner {
 
 impl ConsensusRunner {
     /// Create a new consensus runner
-    pub async fn new(
-        config: ConsensusConfig,
-        network: TcpNetwork,
-    ) -> Result<Self> {
+    pub async fn new(config: ConsensusConfig, network: TcpNetwork) -> Result<Self> {
         // Initialize with genesis block
         let store = Box::new(MemoryBlockStore::new());
         let genesis = Block::genesis();
@@ -158,41 +155,43 @@ impl ConsensusRunner {
         // Try to load prior consensus state
         let recovered_state = persistent_store.load_consensus_state()?;
 
-        let (safety, pacemaker, committed_height, committed_hash) = if let Some(state) = recovered_state {
-            info!(
-                view = state.current_view,
-                height = state.committed_height,
-                voted_views = state.voted_views.len(),
-                "Recovered consensus state from storage"
-            );
+        let (safety, pacemaker, committed_height, committed_hash) =
+            if let Some(state) = recovered_state {
+                info!(
+                    view = state.current_view,
+                    height = state.committed_height,
+                    voted_views = state.voted_views.len(),
+                    "Recovered consensus state from storage"
+                );
 
-            let safety = Safety::with_state(
-                state.high_qc,
-                state.locked_qc,
-                &state.voted_views,
-            );
+                let safety = Safety::with_state(state.high_qc, state.locked_qc, &state.voted_views);
 
-            let mut pacemaker = Pacemaker::new(Duration::from_secs(3));
-            // Advance pacemaker to recovered view
-            pacemaker.set_view(state.current_view);
-            // Restore timeout state for exponential backoff and ViewChange tracking
-            pacemaker.set_timeout_state(state.consecutive_timeouts, state.vc_sent_for_view);
+                let mut pacemaker = Pacemaker::new(Duration::from_secs(3));
+                // Advance pacemaker to recovered view
+                pacemaker.set_view(state.current_view);
+                // Restore timeout state for exponential backoff and ViewChange tracking
+                pacemaker.set_timeout_state(state.consecutive_timeouts, state.vc_sent_for_view);
 
-            (safety, pacemaker, state.committed_height, state.committed_hash)
-        } else {
-            // No prior state - start fresh
-            let genesis = Block::genesis();
-            let genesis_hash = genesis.hash();
-            persistent_store.save(&genesis);
-            persistent_store.set_committed(&genesis_hash);
+                (
+                    safety,
+                    pacemaker,
+                    state.committed_height,
+                    state.committed_hash,
+                )
+            } else {
+                // No prior state - start fresh
+                let genesis = Block::genesis();
+                let genesis_hash = genesis.hash();
+                persistent_store.save(&genesis);
+                persistent_store.set_committed(&genesis_hash);
 
-            (
-                Safety::new(),
-                Pacemaker::new(Duration::from_secs(3)),
-                0,
-                genesis_hash,
-            )
-        };
+                (
+                    Safety::new(),
+                    Pacemaker::new(Duration::from_secs(3)),
+                    0,
+                    genesis_hash,
+                )
+            };
 
         // Create timeout collector if BLS is enabled
         let timeout_collector = Self::create_timeout_collector(&config);
@@ -200,10 +199,7 @@ impl ConsensusRunner {
         // Create sync handler with persistent store
         use std::sync::atomic::AtomicU64;
         let height_tracker = Arc::new(AtomicU64::new(committed_height));
-        let sync_handler = SyncHandler::new(
-            persistent_store.clone(),
-            height_tracker,
-        );
+        let sync_handler = SyncHandler::new(persistent_store.clone(), height_tracker);
 
         Ok(Self {
             config,
@@ -229,7 +225,9 @@ impl ConsensusRunner {
     /// Build map of validator NodeIds to BLS public keys.
     ///
     /// Used for signature verification in ViewChange and Timeout collection.
-    fn build_validator_pubkeys(config: &ConsensusConfig) -> HashMap<crate::types::NodeId, crate::crypto::bls::BlsPublicKey> {
+    fn build_validator_pubkeys(
+        config: &ConsensusConfig,
+    ) -> HashMap<crate::types::NodeId, crate::crypto::bls::BlsPublicKey> {
         use crate::crypto::bls::BlsPublicKey;
 
         let mut validator_pubkeys = HashMap::new();
@@ -257,7 +255,8 @@ impl ConsensusRunner {
         // Enable view change protocol (with BLS verification when enabled)
         if self.config.bls_enabled() {
             let pubkeys = Self::build_validator_pubkeys(&self.config);
-            self.pacemaker.with_view_change_verified(self.config.quorum(), pubkeys);
+            self.pacemaker
+                .with_view_change_verified(self.config.quorum(), pubkeys);
         } else {
             self.pacemaker.with_view_change(self.config.quorum());
         }
@@ -288,7 +287,9 @@ impl ConsensusRunner {
 
         let parent = self.get_proposal_parent();
         let payload = self.app.prepare_payload(&parent);
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap();
 
         // Create block with justify (QC that certifies our parent)
         let justify = self.safety.high_qc().cloned();
@@ -310,12 +311,21 @@ impl ConsensusRunner {
         self.store.save(&block);
         self.pending.insert(block_hash, block.clone());
 
-        let propose = Propose { block: block.clone(), justify };
+        let propose = Propose {
+            block: block.clone(),
+            justify,
+        };
         self.network.broadcast_propose(propose).await?;
 
         // Self-vote (with BLS signature if enabled)
         let self_vote = if let Some(bls_sk) = self.config.bls_secret_key() {
-            Vote::new_bls(view, block_hash, block.app_hash, self.config.node_id, &bls_sk)
+            Vote::new_bls(
+                view,
+                block_hash,
+                block.app_hash,
+                self.config.node_id,
+                &bls_sk,
+            )
         } else {
             Vote::new(view, block_hash, block.app_hash, self.config.node_id)
         };
@@ -323,19 +333,29 @@ impl ConsensusRunner {
 
         // Collect votes
         let quorum = self.config.quorum();
-        let votes = self.collect_votes(block_hash, quorum, Duration::from_secs(3)).await;
+        let votes = self
+            .collect_votes(block_hash, quorum, Duration::from_secs(3))
+            .await;
 
         if votes.len() >= quorum {
             info!(view, votes = votes.len(), "Collected quorum, forming QC");
             let qc = Certificate::new(view, block_hash, votes);
-            let prepare = Prepare { view, qc: qc.clone() };
+            let prepare = Prepare {
+                view,
+                qc: qc.clone(),
+            };
             self.network.broadcast_prepare(prepare).await?;
             self.process_qc(qc);
             if let Some(ref high_qc) = self.safety.high_qc() {
                 self.pacemaker.advance_view(high_qc);
             }
         } else {
-            warn!(view, votes = votes.len(), needed = quorum, "Failed to collect quorum");
+            warn!(
+                view,
+                votes = votes.len(),
+                needed = quorum,
+                "Failed to collect quorum"
+            );
             self.pacemaker.record_timeout();
         }
 
@@ -402,7 +422,11 @@ impl ConsensusRunner {
             );
 
             // Broadcast timeout
-            if let Err(e) = self.network.broadcast(&Message::Timeout(timeout.clone())).await {
+            if let Err(e) = self
+                .network
+                .broadcast(&Message::Timeout(timeout.clone()))
+                .await
+            {
                 warn!(error = %e, "Failed to broadcast Timeout");
             }
 
@@ -420,10 +444,8 @@ impl ConsensusRunner {
                 &bls_sk,
             )
         } else {
-            self.pacemaker.create_view_change(
-                self.config.node_id,
-                self.safety.high_qc().cloned(),
-            )
+            self.pacemaker
+                .create_view_change(self.config.node_id, self.safety.high_qc().cloned())
         };
 
         if let Some(vc) = vc_opt {
@@ -454,7 +476,11 @@ impl ConsensusRunner {
 
         match collector.add(timeout) {
             Ok(Some(tc)) => {
-                info!(view = tc.view, signers = tc.signers.len(), "Timeout quorum reached");
+                info!(
+                    view = tc.view,
+                    signers = tc.signers.len(),
+                    "Timeout quorum reached"
+                );
                 Some(tc)
             }
             Ok(None) => None,
@@ -530,7 +556,11 @@ impl ConsensusRunner {
                     if propose.block.view == target_view {
                         return Ok(propose);
                     }
-                    debug!(got = propose.block.view, expected = target_view, "Wrong view proposal");
+                    debug!(
+                        got = propose.block.view,
+                        expected = target_view,
+                        "Wrong view proposal"
+                    );
                 }
                 Message::Vote(vote) => {
                     // CRITICAL-7: Rate limit votes to prevent DoS
@@ -838,12 +868,7 @@ impl ConsensusRunner {
                 &bls_sk,
             )
         } else {
-            Vote::new(
-                view,
-                block.hash(),
-                local_app_hash,
-                self.config.node_id,
-            )
+            Vote::new(view, block.hash(), local_app_hash, self.config.node_id)
         };
         Some(vote)
     }
@@ -886,7 +911,9 @@ impl ConsensusRunner {
         // 2-chain commit rule (HotStuff-2):
         // When we have QC for block B, commit B's PARENT.
         // This ensures block N is only committed when N+1 has been certified.
-        let certified_block = self.pending.get(&qc.block_hash)
+        let certified_block = self
+            .pending
+            .get(&qc.block_hash)
             .cloned()
             .or_else(|| self.store.get(&qc.block_hash));
 
@@ -955,7 +982,8 @@ impl ConsensusRunner {
                 // Rebuild view change collector with new validators
                 if self.config.bls_enabled() {
                     let pubkeys = Self::build_validator_pubkeys(&self.config);
-                    self.pacemaker.with_view_change_verified(self.config.quorum(), pubkeys);
+                    self.pacemaker
+                        .with_view_change_verified(self.config.quorum(), pubkeys);
                 } else {
                     self.pacemaker.with_view_change(self.config.quorum());
                 }
@@ -1106,7 +1134,11 @@ impl ConsensusRunner {
         let timestamps = self.vote_timestamps.entry(*voter).or_default();
 
         // Remove timestamps older than 1 second
-        while timestamps.front().map(|t| *t < one_second_ago).unwrap_or(false) {
+        while timestamps
+            .front()
+            .map(|t| *t < one_second_ago)
+            .unwrap_or(false)
+        {
             timestamps.pop_front();
         }
 
@@ -1135,9 +1167,8 @@ impl ConsensusRunner {
         let min_view = committed_view.saturating_sub(VOTE_RETENTION_VIEWS);
 
         // Prune vote collections for old views
-        self.votes.retain(|_, votes| {
-            votes.first().map(|v| v.view >= min_view).unwrap_or(false)
-        });
+        self.votes
+            .retain(|_, votes| votes.first().map(|v| v.view >= min_view).unwrap_or(false));
     }
 
     // =========================================================================
@@ -1145,7 +1176,11 @@ impl ConsensusRunner {
     // =========================================================================
 
     /// Handle incoming SyncRequest from a peer
-    async fn handle_sync_request(&self, from: crate::types::NodeId, req: crate::types::SyncRequest) {
+    async fn handle_sync_request(
+        &self,
+        from: crate::types::NodeId,
+        req: crate::types::SyncRequest,
+    ) {
         if let Some(ref handler) = self.sync_handler {
             let response = handler.handle_sync_request(req);
             debug!(
@@ -1153,7 +1188,11 @@ impl ConsensusRunner {
                 blocks = response.blocks.len(),
                 "Responding to sync request"
             );
-            if let Err(e) = self.network.send_to(from, &Message::SyncResponse(response)).await {
+            if let Err(e) = self
+                .network
+                .send_to(from, &Message::SyncResponse(response))
+                .await
+            {
                 warn!(error = %e, "Failed to send sync response");
             }
         }
@@ -1198,7 +1237,11 @@ impl ConsensusRunner {
             for validator in &self.config.validators {
                 if *validator != self.config.node_id {
                     let req = self.sync_client.create_sync_request();
-                    if let Err(e) = self.network.send_to(*validator, &Message::SyncRequest(req)).await {
+                    if let Err(e) = self
+                        .network
+                        .send_to(*validator, &Message::SyncRequest(req))
+                        .await
+                    {
                         warn!(error = %e, "Failed to send sync request");
                     }
                     break;
@@ -1229,7 +1272,9 @@ impl ConsensusRunner {
         for validator in &self.config.validators {
             if *validator != self.config.node_id {
                 let req = self.sync_client.create_sync_request();
-                self.network.send_to(*validator, &Message::SyncRequest(req)).await?;
+                self.network
+                    .send_to(*validator, &Message::SyncRequest(req))
+                    .await?;
                 break;
             }
         }

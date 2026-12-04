@@ -18,8 +18,8 @@ use axum::{
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 
 use crate::api::types::{
-    ApiState, BlockExport, BlockRangeQuery, BlockRangeResponse, CertificateExport,
-    SnapshotExport, SnapshotMetadata, SyncStatus,
+    ApiState, BlockExport, BlockRangeQuery, BlockRangeResponse, CertificateExport, SnapshotExport,
+    SnapshotMetadata, SyncStatus,
 };
 
 use crate::types::Certificate;
@@ -231,14 +231,15 @@ pub async fn get_latest_snapshot(
         )
     })?;
 
-    let (height, snapshot) = store.load_latest_snapshot(u64::MAX).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Storage error: {}", e),
-        )
-    })?.ok_or_else(|| {
-        (StatusCode::NOT_FOUND, "No snapshots available".to_string())
-    })?;
+    let (height, snapshot) = store
+        .load_latest_snapshot(u64::MAX)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Storage error: {}", e),
+            )
+        })?
+        .ok_or_else(|| (StatusCode::NOT_FOUND, "No snapshots available".to_string()))?;
 
     // Compute size (serialize snapshot)
     let snapshot_bytes = serde_json::to_vec(&snapshot).map_err(|e| {
@@ -274,17 +275,20 @@ pub async fn get_snapshot(
     })?;
 
     // Find snapshot at or before requested height
-    let (snap_height, snapshot) = store.load_latest_snapshot(height).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Storage error: {}", e),
-        )
-    })?.ok_or_else(|| {
-        (
-            StatusCode::NOT_FOUND,
-            format!("No snapshot at or before height {}", height),
-        )
-    })?;
+    let (snap_height, snapshot) = store
+        .load_latest_snapshot(height)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Storage error: {}", e),
+            )
+        })?
+        .ok_or_else(|| {
+            (
+                StatusCode::NOT_FOUND,
+                format!("No snapshot at or before height {}", height),
+            )
+        })?;
 
     // Serialize snapshot
     let snapshot_bytes = serde_json::to_vec(&snapshot).map_err(|e| {

@@ -150,10 +150,7 @@ impl TestContext {
 
     /// Get account balance
     pub fn balance(&self, trader: &str) -> i64 {
-        self.state
-            .account(trader)
-            .map(|a| a.balance)
-            .unwrap_or(0)
+        self.state.account(trader).map(|a| a.balance).unwrap_or(0)
     }
 
     /// Get position size for a trader/symbol
@@ -186,7 +183,12 @@ impl TestContext {
     pub fn bid_depth(&self, symbol: &str, limit: usize) -> Vec<(i64, i64)> {
         self.state
             .orderbook(symbol)
-            .map(|b| b.bid_levels(limit).into_iter().map(|l| (l.price, l.size)).collect())
+            .map(|b| {
+                b.bid_levels(limit)
+                    .into_iter()
+                    .map(|l| (l.price, l.size))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -194,7 +196,12 @@ impl TestContext {
     pub fn ask_depth(&self, symbol: &str, limit: usize) -> Vec<(i64, i64)> {
         self.state
             .orderbook(symbol)
-            .map(|b| b.ask_levels(limit).into_iter().map(|l| (l.price, l.size)).collect())
+            .map(|b| {
+                b.ask_levels(limit)
+                    .into_iter()
+                    .map(|l| (l.price, l.size))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }

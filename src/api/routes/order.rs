@@ -32,10 +32,10 @@ async fn submit_order_tx(
 ) -> Result<Json<SubmitOrderResponse>, (StatusCode, String)> {
     // Get delegation if agent mode
     let delegation = if req.agent_mode.unwrap_or(false) {
-        let delegation_id = req
-            .delegation_id
-            .as_ref()
-            .ok_or((StatusCode::BAD_REQUEST, "Missing delegation_id for agent mode".to_string()))?;
+        let delegation_id = req.delegation_id.as_ref().ok_or((
+            StatusCode::BAD_REQUEST,
+            "Missing delegation_id for agent mode".to_string(),
+        ))?;
 
         let delegations = state.delegations.read().await;
         delegations.get(delegation_id).cloned()
@@ -50,8 +50,14 @@ async fn submit_order_tx(
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_millis() as u64;
-    let verified = verify_order(&req, &state.eip712_signer, &state.agent_signer, delegation.as_ref(), current_timestamp_ms)
-        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    let verified = verify_order(
+        &req,
+        &state.eip712_signer,
+        &state.agent_signer,
+        delegation.as_ref(),
+        current_timestamp_ms,
+    )
+    .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     // Validate and consume nonce, then validate margin/position
     {
@@ -201,8 +207,12 @@ pub async fn cancel_order(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     // Only accept signed cancel format
-    let req: SignedTransaction = serde_json::from_value(body)
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid cancel request: {}. Cancels must be signed.", e)))?;
+    let req: SignedTransaction = serde_json::from_value(body).map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!("Invalid cancel request: {}. Cancels must be signed.", e),
+        )
+    })?;
 
     // Verify signature and extract verified data
     let verified = verify_cancel(&req, &state.eip712_signer)
@@ -228,6 +238,5 @@ pub async fn cancel_order(
     Ok(Json(serde_json::json!({
         "status": "submitted",
         "orderId": verified.order_id
-    }))
-    )
+    })))
 }

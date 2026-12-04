@@ -244,7 +244,10 @@ impl OrderBook {
     /// Count open orders for a specific trader (for limit enforcement) - O(1)
     pub fn count_orders_by_trader(&self, trader: &str) -> usize {
         let trader_lower = trader.to_lowercase();
-        self.trader_order_counts.get(&trader_lower).copied().unwrap_or(0)
+        self.trader_order_counts
+            .get(&trader_lower)
+            .copied()
+            .unwrap_or(0)
     }
 
     // --- Internal helpers ---
@@ -258,7 +261,12 @@ impl OrderBook {
     }
 
     /// Check if adding a new price level on given side would exceed depth limit
-    pub(crate) fn would_exceed_depth_limit(&self, side: Side, price: Price, max_levels: usize) -> bool {
+    pub(crate) fn would_exceed_depth_limit(
+        &self,
+        side: Side,
+        price: Price,
+        max_levels: usize,
+    ) -> bool {
         let existing = match side {
             Side::Bid => self.bids.contains_key(&Reverse(price)),
             Side::Ask => self.asks.contains_key(&price),
@@ -311,14 +319,8 @@ impl OrderBook {
 
     pub(crate) fn would_match(&self, order: &Order) -> bool {
         match order.side {
-            Side::Bid => self
-                .best_ask()
-                .map(|a| a <= order.price)
-                .unwrap_or(false),
-            Side::Ask => self
-                .best_bid()
-                .map(|b| b >= order.price)
-                .unwrap_or(false),
+            Side::Bid => self.best_ask().map(|a| a <= order.price).unwrap_or(false),
+            Side::Ask => self.best_bid().map(|b| b >= order.price).unwrap_or(false),
         }
     }
 
@@ -326,7 +328,10 @@ impl OrderBook {
     pub(crate) fn add_bid(&mut self, order: Order) {
         let price = order.price;
         let id = order.id.clone();
-        *self.trader_order_counts.entry(order.trader.to_lowercase()).or_insert(0) += 1;
+        *self
+            .trader_order_counts
+            .entry(order.trader.to_lowercase())
+            .or_insert(0) += 1;
 
         self.bids
             .entry(Reverse(price))
@@ -340,7 +345,10 @@ impl OrderBook {
     pub(crate) fn add_ask(&mut self, order: Order) {
         let price = order.price;
         let id = order.id.clone();
-        *self.trader_order_counts.entry(order.trader.to_lowercase()).or_insert(0) += 1;
+        *self
+            .trader_order_counts
+            .entry(order.trader.to_lowercase())
+            .or_insert(0) += 1;
 
         self.asks
             .entry(price)

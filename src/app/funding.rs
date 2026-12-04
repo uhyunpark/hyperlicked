@@ -203,7 +203,12 @@ pub fn apply_funding(
     let addresses: Vec<String> = accounts
         .all_accounts()
         .iter()
-        .filter(|a| a.positions.get(symbol).map(|p| p.size != 0).unwrap_or(false))
+        .filter(|a| {
+            a.positions
+                .get(symbol)
+                .map(|p| p.size != 0)
+                .unwrap_or(false)
+        })
         .map(|a| a.address.clone())
         .collect();
 
@@ -430,10 +435,18 @@ mod tests {
 
         // Long should only pay what they have
         let long = accounts.get("poor_long").unwrap();
-        assert!(long.balance >= 0, "Balance should not go negative, got {}", long.balance);
+        assert!(
+            long.balance >= 0,
+            "Balance should not go negative, got {}",
+            long.balance
+        );
 
         // Total paid by longs should be capped
-        assert!(result.longs_paid <= 100, "Longs paid {} should be capped at balance 100", result.longs_paid);
+        assert!(
+            result.longs_paid <= 100,
+            "Longs paid {} should be capped at balance 100",
+            result.longs_paid
+        );
     }
 
     #[test]
@@ -465,7 +478,11 @@ mod tests {
         // With 50% oracle weight: (50% * 98 + 50% * 300) / 100 ≈ 199 bps
         let blended = sample_premium_with_oracle(&book, 5_000_000, 5_100_000, 5000);
         // Due to integer math, should be close to 199
-        assert!(blended > 150 && blended < 250, "Expected ~199, got {}", blended);
+        assert!(
+            blended > 150 && blended < 250,
+            "Expected ~199, got {}",
+            blended
+        );
     }
 
     #[test]
@@ -477,7 +494,11 @@ mod tests {
         let blended = sample_premium_with_oracle(&book, 5_000_000, 5_100_000, 10000);
 
         // Oracle premium = (51500 - 51000) / 51000 * 10000 ≈ 98 bps
-        assert!(blended > 80 && blended < 120, "Expected ~98, got {}", blended);
+        assert!(
+            blended > 80 && blended < 120,
+            "Expected ~98, got {}",
+            blended
+        );
     }
 
     #[test]
