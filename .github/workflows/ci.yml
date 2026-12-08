@@ -12,6 +12,9 @@ concurrency:
 jobs:
   rust:
     runs-on: ubuntu-latest
+    env:
+      # librocksdb-sys 8.10 headers omit <cstdint>; newer GCC (ubuntu-26.04) no longer pulls it in.
+      CXXFLAGS: -include cstdint
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
